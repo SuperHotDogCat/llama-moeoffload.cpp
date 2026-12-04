@@ -555,6 +555,15 @@ struct common_params {
     std::vector<llama_model_kv_override> kv_overrides;
     std::vector<llama_model_tensor_buft_override> tensor_buft_overrides;
 
+    // MoE expert offload: routing counts read from --moe-offload-counts, empty = disabled
+    std::vector<llama_moe_offload_count> moe_offload_counts;
+    int32_t                    moe_offload_gpu_experts           = -1;
+    int32_t                    moe_offload_gpu_experts_per_layer = -1;
+    double                     moe_offload_gpu_budget_gib        = -1.0;
+    llama_moe_offload_policy   moe_offload_policy                = LLAMA_MOE_OFFLOAD_POLICY_GLOBAL;
+    llama_moe_offload_backend  moe_offload_backend               = LLAMA_MOE_OFFLOAD_BACKEND_AUTO;
+    llama_moe_offload_rounding moe_offload_rounding              = LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP;
+
     bool lora_init_without_apply = false; // only load lora to memory, but do not apply it to ctx (user can manually apply lora later using llama_adapter_lora_apply)
     std::vector<common_adapter_lora_info> lora_adapters; // lora adapter path with user defined scale
 
@@ -1043,7 +1052,11 @@ using common_init_result_ptr = std::unique_ptr<common_init_result>;
 common_init_result_ptr common_init_from_params(common_params & params, bool model_only = false);
 
 struct llama_model_params   common_model_params_to_llama  (      common_params & params);
+
 struct llama_context_params common_context_params_to_llama(const common_params & params);
+
+// reads a JSON {layer_id: {expert_id: count}} file of MoE routing counts; throws std::runtime_error
+std::vector<llama_moe_offload_count> common_moe_offload_load_counts(const std::string & path);
 
 // apply --fit to mparams and cparams, no-op if params.fit_params is false
 void common_fit_apply(common_params & params, struct llama_model_params & mparams, struct llama_context_params & cparams);

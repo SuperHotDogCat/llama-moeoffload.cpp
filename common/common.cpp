@@ -8,6 +8,7 @@
 #include "../src/llama-ext.h"
 
 #include "fit.h"
+#include "json.h"
 #include "log.h"
 #include "llama.h"
 #include "sampling.h"
@@ -1690,6 +1691,64 @@ void common_set_adapter_lora(struct llama_context * ctx, std::vector<common_adap
     llama_set_adapters_lora(ctx, loras.data(), loras.size(), scales.data());
 }
 
+static int32_t common_moe_offload_parse_id(const std::string & key, const char * what) {
+    size_t pos = 0;
+    long long v = -1;
+    try {
+        v = std::stoll(key, &pos);
+    } catch (const std::exception &) {
+        pos = 0;
+    }
+    if (pos == 0 || pos != key.size() || v < 0 || v > INT32_MAX) {
+        throw std::runtime_error(string_format("%s id '%s' is not a non-negative integer", what, key.c_str()));
+    }
+    return (int32_t) v;
+}
+
+std::vector<llama_moe_offload_count> common_moe_offload_load_counts(const std::string & path) {
+    std::ifstream f(path);
+    if (!f) {
+        throw std::runtime_error(string_format("cannot open MoE offload counts file '%s'", path.c_str()));
+    }
+    std::stringstream ss;
+    ss << f.rdbuf();
+
+    common_json root;
+    try {
+        root = common_json::parse(ss.str());
+    } catch (const std::exception & e) {
+        throw std::runtime_error(string_format("MoE offload counts file '%s' is not valid JSON: %s", path.c_str(), e.what()));
+    }
+    if (!root.is_object() || root.size() == 0) {
+        throw std::runtime_error(string_format("MoE offload counts file '%s' must be a non-empty JSON object {layer_id: {expert_id: count}}", path.c_str()));
+    }
+
+    std::vector<llama_moe_offload_count> counts;
+    for (const auto & [lk, experts] : root.items()) {
+        const int32_t layer = common_moe_offload_parse_id(lk, "layer");
+        if (!experts.is_object()) {
+            throw std::runtime_error(string_format("MoE offload counts: layer %s: expected an object {expert_id: count}", lk.c_str()));
+        }
+        if (experts.size() == 0) {
+            // a layer without counts: all its experts count 0
+            counts.push_back({ layer, 0, 0.0 });
+            continue;
+        }
+        for (const auto & [ek, c] : experts.items()) {
+            const int32_t expert = common_moe_offload_parse_id(ek, "expert");
+            if (!c.is_number()) {
+                throw std::runtime_error(string_format("MoE offload counts: layer %s, expert %s: count must be a number", lk.c_str(), ek.c_str()));
+            }
+            const double v = c.get<double>();
+            if (!std::isfinite(v) || v < 0) {
+                throw std::runtime_error(string_format("MoE offload counts: layer %s, expert %s: count must be a non-negative number", lk.c_str(), ek.c_str()));
+            }
+            counts.push_back({ layer, expert, v });
+        }
+    }
+    return counts;
+}
+
 struct llama_model_params common_model_params_to_llama(common_params & params) {
     auto mparams = llama_model_default_params();
 
@@ -1719,6 +1778,17 @@ struct llama_model_params common_model_params_to_llama(common_params & params) {
     } else {
         GGML_ASSERT(params.tensor_buft_overrides.back().pattern == nullptr && "Tensor buffer overrides not terminated with empty pattern");
         mparams.tensor_buft_overrides = params.tensor_buft_overrides.data();
+    }
+
+    if (!params.moe_offload_counts.empty()) {
+        mparams.moe_offload_counts                = params.moe_offload_counts.data();
+        mparams.n_moe_offload_counts              = params.moe_offload_counts.size();
+        mparams.moe_offload_gpu_experts           = params.moe_offload_gpu_experts;
+        mparams.moe_offload_gpu_experts_per_layer = params.moe_offload_gpu_experts_per_layer;
+        mparams.moe_offload_gpu_budget_gib        = params.moe_offload_gpu_budget_gib;
+        mparams.moe_offload_policy                = params.moe_offload_policy;
+        mparams.moe_offload_backend               = params.moe_offload_backend;
+        mparams.moe_offload_rounding              = params.moe_offload_rounding;
     }
 
     mparams.progress_callback           = params.load_progress_callback;
