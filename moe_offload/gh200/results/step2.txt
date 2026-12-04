@@ -1,0 +1,310 @@
++ date
+Fri Dec  4 22:42:00 JST 2026
++ hostname
+gh1
++ git -C /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp rev-parse --abbrev-ref HEAD
+moe-offload-gh200
++ git -C /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp log -1 --oneline
+017c3a7 ggml-et : fix global barrier shire fan-out and pin counter to .data (#33478)
++ git -C /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp status --short
++ head -30
+ M common/arg.cpp
+ M common/common.cpp
+ M common/common.h
+ M ggml/include/ggml-backend.h
+ M ggml/src/ggml-cuda/ggml-cuda.cu
+ M include/llama.h
+ M src/CMakeLists.txt
+ M src/llama-model-loader.cpp
+ M src/llama-model-loader.h
+ M src/llama-model.cpp
+ M tests/CMakeLists.txt
+?? MOE_OFFLOAD_PLAN.md
+?? ggml/src/ggml-cuda/placed-buffer.cu
+?? ggml/src/ggml-cuda/placed-buffer.cuh
+?? moe_offload/
+?? src/llama-moe-offload.cpp
+?? src/llama-moe-offload.h
+?? tests/test-moe-offload.cpp
++ nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv
+name, memory.used [MiB], memory.total [MiB]
+NVIDIA GH200 480GB, 0 MiB, 97871 MiB
++ bash /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/build.sh
++ echo 'build exit code: 0'
+build exit code: 0
++ tail -5 /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/build.log
+sys	10m33.510s
++ CUDA_HOME=/usr/local/cuda
++ g++ -std=c++17 -O2 -Wall -I /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/include -I /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/ggml/include -I /usr/local/cuda/include /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/test_placed_buffer.cpp -o /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/test_placed_buffer -L /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin -lllama -lggml -lggml-base -L /usr/local/cuda/lib64 -lcudart -lcuda -Wl,-rpath,/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin
++ echo BUILD OK
+BUILD OK
++ grep -E 'error|warning: ' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/build.log
++ grep -v '^--'
++ head -20
++ bash /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/unit_test.sh
+++ dirname /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/unit_test.sh
++ source /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/common.sh
+++++ dirname /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/common.sh
++++ cd /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/../..
++++ pwd
+++ REPO=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp
+++ BUILD=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200
+++ BIN=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin
+++ RES=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results
+++ COUNTS=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json
+++ mkdir -p /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/test-moe-offload
++ tail -7
+backend (11 assertion(s))                                                       [PASS]
+
+tests      : 24
+assertions : 76711
+failures   : 0
+exceptions : 0
+skipped    : 0
++ python3 /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/check_oracle.py /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/test-moe-offload 300
+300/300 cases match plan_placement.py
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/test_placed_buffer
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 97280 MiB):
+  Device 0: NVIDIA GH200 480GB, compute capability 9.0, VMM: yes, VRAM: 97280 MiB
+ggml_cuda_placed_alloc: run 0 [0, 65536) is empty, not contiguous or not aligned to 2097152 bytes
+device CUDA0: egm granularity 2097152, numa granularity 65536, device node 1, host node 0
+
+---- numa, mxfp4 {2880, 2880, 32}, rounding gpu-up ----
+  slab 4406400 B, alloc size 141004902 B, gran 65536, 26 runs, 25 unaligned boundaries, gpu bytes delta +884096
+  placement after alloc: 0 misplaced pages
+  upload + read back: MATCH
+  mul_mat_id n_tokens    1: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens   32: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens  512: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id 1 token x 4 experts (17.6 MB): normal buffer 14.5 us (1213 GB/s), placed device experts 14.4 us (1220 GB/s), placed host experts 53.3 us (330 GB/s)
+  placement after 200 mul_mat_id over all experts: 0 misplaced
+
+---- numa, mxfp4 {2880, 2880, 32}, rounding gpu-down ----
+  slab 4406400 B, alloc size 141004902 B, gran 65536, 26 runs, 25 unaligned boundaries, gpu bytes delta -754304
+  placement after alloc: 0 misplaced pages
+  upload + read back: MATCH
+  mul_mat_id n_tokens    1: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens   32: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens  512: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id 1 token x 4 experts (17.6 MB): normal buffer 14.6 us (1210 GB/s), placed device experts 15.6 us (1130 GB/s), placed host experts 56.7 us (311 GB/s)
+  placement after 200 mul_mat_id over all experts: 0 misplaced
+
+---- numa, q4_K {2048, 768, 64}, rounding gpu-up ----
+  slab 884736 B, alloc size 56623104 B, gran 65536, 51 runs, 25 unaligned boundaries, gpu bytes delta +819200
+  placement after alloc: 0 misplaced pages
+  upload + read back: MATCH
+  mul_mat_id n_tokens    1: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens   32: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens  512: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id 1 token x 4 experts (3.5 MB): normal buffer 5.6 us (627 GB/s), placed device experts 5.6 us (634 GB/s), placed host experts 13.6 us (260 GB/s)
+  placement after 200 mul_mat_id over all experts: 0 misplaced
+
+---- egm, f16 {1024, 1024, 32}, rounding gpu-up ----
+  slab 2097152 B, alloc size 67108864 B, gran 2097152, 26 runs, 0 unaligned boundaries, gpu bytes delta +0
+  placement after alloc: 0 misplaced runs
+  upload + read back: MATCH
+  mul_mat_id n_tokens    1: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens   32: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens  512: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id 1 token x 4 experts (8.4 MB): normal buffer 7.9 us (1056 GB/s), placed device experts 7.9 us (1063 GB/s), placed host experts 97.2 us (86 GB/s)
+  placement after 200 mul_mat_id over all experts: 0 misplaced
+
+---- numa, f16 {1024, 1024, 32}, rounding gpu-up ----
+  slab 2097152 B, alloc size 67108864 B, gran 65536, 26 runs, 0 unaligned boundaries, gpu bytes delta +0
+  placement after alloc: 0 misplaced pages
+  upload + read back: MATCH
+  mul_mat_id n_tokens    1: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens   32: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id n_tokens  512: placed vs normal buffer BITWISE EQUAL, finite yes
+  mul_mat_id 1 token x 4 experts (8.4 MB): normal buffer 8.0 us (1052 GB/s), placed device experts 7.9 us (1059 GB/s), placed host experts 30.1 us (279 GB/s)
+  placement after 200 mul_mat_id over all experts: 0 misplaced
+
+---- egm with 64 KiB runs: rejected (expected) ----
+
+---- numa alloc/free x20 of 512 MiB device + 512 MiB host ----
+  device free (cudaMemGetInfo) MiB: before 96651, while 1 buffer alive 95627, after 96651
+  node1 MemFree MiB: before 96645 after 96651 | node0 MemFree MiB: before 451238 after 450828
+
+---- egm alloc/free x20 of 512 MiB device + 512 MiB host ----
+  device free (cudaMemGetInfo) MiB: before 96651, while 1 buffer alive 96139, after 96651
+  node1 MemFree MiB: before 96651 after 96651 | node0 MemFree MiB: before 450828 after 450825
+
+TEST_PLACED_BUFFER: PASS (0 failures)
++ echo 'test_placed_buffer exit code: 0'
+test_placed_buffer exit code: 0
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/test-backend-ops test -o MUL_MAT_ID -b CUDA0
++ tail -4
+Backend 2/2: CPU
+  Skipping
+2/2 backends passed
+[1;32mOK[0m
++ '[' -n ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf ']'
++ ls -la ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf
+-rw-r--r-- 1 root root 63387346208 Dec  4 18:02 ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf
++ bash /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/e2e_check.sh
+++ dirname /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/e2e_check.sh
++ source /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/common.sh
+++++ dirname /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/common.sh
++++ cd /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/../..
++++ pwd
+++ REPO=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp
+++ BUILD=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200
+++ BIN=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin
+++ RES=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results
+++ COUNTS=/workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json
+++ mkdir -p /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results
++ : ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf
++ OFF=(--moe-offload-counts "$COUNTS")
++ GEN=(-m "$MODEL" -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p "The history of the Roman Empire begins")
++ run base
++ local name=base
++ shift
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p 'The history of the Roman Empire begins'
++ echo '== base: exit code 0'
+== base: exit code 0
++ grep -E 'MoE offload: (policy|total|placed|device|.*tensors ->)|error|failed' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_base.log
++ head -12
++ grep -E 'eval time|load time' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_base.log
++ tail -3
+0.07.821.479 I common_perf_print:        load time =    7056.42 ms
+0.07.821.480 I common_perf_print: prompt eval time =      19.34 ms /     7 tokens (    2.76 ms per token,   361.94 tokens per second)
+0.07.821.481 I common_perf_print:        eval time =     420.40 ms /    95 runs   (    4.43 ms per token,   225.97 tokens per second)
++ run off16 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 16
++ local name=off16
++ shift
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p 'The history of the Roman Empire begins' --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 16
++ echo '== off16: exit code 0'
+== off16: exit code 0
++ grep -E 'MoE offload: (policy|total|placed|device|.*tensors ->)|error|failed' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off16.log
++ head -12
++ grep -E 'eval time|load time' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off16.log
++ tail -3
+0.10.208.712 I common_perf_print:        load time =    9207.95 ms
+0.10.208.713 I common_perf_print: prompt eval time =      33.57 ms /     7 tokens (    4.80 ms per token,   208.54 tokens per second)
+0.10.208.714 I common_perf_print:        eval time =     666.00 ms /    95 runs   (    7.01 ms per token,   142.64 tokens per second)
++ run off_k40dn --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts-per-layer 40 --moe-offload-numa-rounding gpu-down
++ local name=off_k40dn
++ shift
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p 'The history of the Roman Empire begins' --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts-per-layer 40 --moe-offload-numa-rounding gpu-down
++ echo '== off_k40dn: exit code 0'
+== off_k40dn: exit code 0
++ grep -E 'MoE offload: (policy|total|placed|device|.*tensors ->)|error|failed' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off_k40dn.log
++ head -12
++ grep -E 'eval time|load time' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off_k40dn.log
++ tail -3
+0.10.296.005 I common_perf_print:        load time =    9308.55 ms
+0.10.296.007 I common_perf_print: prompt eval time =      33.02 ms /     7 tokens (    4.72 ms per token,   211.97 tokens per second)
+0.10.296.007 I common_perf_print:        eval time =     660.33 ms /    95 runs   (    6.95 ms per token,   143.87 tokens per second)
++ run off_all_host --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 0
++ local name=off_all_host
++ shift
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p 'The history of the Roman Empire begins' --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 0
++ echo '== off_all_host: exit code 0'
+== off_all_host: exit code 0
++ grep -E 'MoE offload: (policy|total|placed|device|.*tensors ->)|error|failed' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off_all_host.log
++ head -12
++ grep -E 'eval time|load time' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off_all_host.log
++ tail -3
+0.08.274.681 I common_perf_print:        load time =    7174.92 ms
+0.08.274.681 I common_perf_print: prompt eval time =      42.31 ms /     7 tokens (    6.04 ms per token,   165.43 tokens per second)
+0.08.274.682 I common_perf_print:        eval time =     757.75 ms /    95 runs   (    7.98 ms per token,   125.37 tokens per second)
++ run off_all_gpu --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 4608
++ local name=off_all_gpu
++ shift
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p 'The history of the Roman Empire begins' --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 4608
++ echo '== off_all_gpu: exit code 0'
+== off_all_gpu: exit code 0
++ grep -E 'MoE offload: (policy|total|placed|device|.*tensors ->)|error|failed' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off_all_gpu.log
++ head -12
++ grep -E 'eval time|load time' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off_all_gpu.log
++ tail -3
+0.14.543.619 I common_perf_print:        load time =   13782.22 ms
+0.14.543.621 I common_perf_print: prompt eval time =      19.89 ms /     7 tokens (    2.84 ms per token,   351.90 tokens per second)
+0.14.543.622 I common_perf_print:        eval time =     441.40 ms /    95 runs   (    4.65 ms per token,   215.23 tokens per second)
+
+==== generated text vs baseline (must be identical) ====
+off16: IDENTICAL
+off_k40dn: IDENTICAL
+off_all_host: IDENTICAL
+off_all_gpu: IDENTICAL
+baseline text:
+ with the founding of the city of Rome in 753 BC. According to legend, the city was founded by the twin brothers Romulus and Remus, who were raised by a she-wolf. The early Roman Republic was a period of great expansion and conquest, as the Romans fought against neighboring city-states and eventually conquered much of the Italian peninsula.
+
+In 27 BC, the Roman Republic was transformed into the Roman Empire, with Augustus Caesar becoming the first emperor. The empire
+
+
+
+==== logged placement vs plan_placement.py ====
++ python3 /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/compare_placement.py /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off16.log /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json -- --gpu-budget-gib 16
+no MoE offload placement in the log
++ python3 /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/compare_placement.py /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off_k40dn.log /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json -- --gpu-experts-per-layer 40
+no MoE offload placement in the log
++ grep -E 'MoE offload: layer +(0|1|35):' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_off16.log
+
+==== error paths (must fail loudly) ====
++ run egm_forced --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 16 --moe-offload-backend egm
++ local name=egm_forced
++ shift
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p 'The history of the Roman Empire begins' --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 16 --moe-offload-backend egm
++ echo '== egm_forced: exit code 1'
+== egm_forced: exit code 1
++ grep -E 'MoE offload: (policy|total|placed|device|.*tensors ->)|error|failed' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_egm_forced.log
++ head -12
+0.01.087.785 E llama_model_load: error loading model: MoE offload: expert size 4406400 B is not a multiple of the egm granularity 2097152 B, so egm cannot place single experts; use the numa or auto backend (tensor blk.0.ffn_gate_exps.weight on CUDA0)
+0.01.087.793 E llama_model_load_from_file_impl: failed to load model
+0.01.087.801 E cmn  common_init_: failed to load model '../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf'
+0.01.087.808 E llama_completion: error: unable to create context
++ grep -E 'eval time|load time' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_egm_forced.log
++ tail -3
++ python3 /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/make_synthetic_counts.py --layers 1-36 --num-experts 128 -o /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/SYNTHETIC_bad_layers.json
+wrote /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/SYNTHETIC_bad_layers.json: layers 1-36, 128 experts (SYNTHETIC)
++ run bad_layers --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/SYNTHETIC_bad_layers.json --moe-offload-gpu-experts 100
++ local name=bad_layers
++ shift
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p 'The history of the Roman Empire begins' --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/SYNTHETIC_bad_layers.json --moe-offload-gpu-experts 100
++ echo '== bad_layers: exit code 1'
+== bad_layers: exit code 1
++ grep -E 'MoE offload: (policy|total|placed|device|.*tensors ->)|error|failed' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_bad_layers.log
++ head -12
+0.01.073.225 E llama_model_load: error loading model: MoE offload: the layers of the counts do not match the MoE layers of the model (layer ids are absolute block indices blk.N); MoE layers of the model: [0-35], not MoE layers: [36], MoE layers without counts: [0]
+0.01.073.241 E llama_model_load_from_file_impl: failed to load model
+0.01.073.249 E cmn  common_init_: failed to load model '../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf'
+0.01.073.257 E llama_completion: error: unable to create context
++ grep -E 'eval time|load time' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_bad_layers.log
++ tail -3
++ run cpu_moe_conflict --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 100 --cpu-moe
++ local name=cpu_moe_conflict
++ shift
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --temp 0 --seed 1 -n 96 -no-cnv --no-display-prompt -p 'The history of the Roman Empire begins' --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 100 --cpu-moe
++ echo '== cpu_moe_conflict: exit code 1'
+== cpu_moe_conflict: exit code 1
++ grep -E 'MoE offload: (policy|total|placed|device|.*tensors ->)|error|failed' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_cpu_moe_conflict.log
++ head -12
+0.00.479.671 E llama_model_load: error loading model: MoE offload: expert weight blk.0.ffn_gate_exps.weight is in buffer type CPU, but MoE offload needs all expert weights in the default buffer of a GPU (check -ngl, -ot, --cpu-moe, -sm)
+0.00.479.684 E llama_model_load_from_file_impl: failed to load model
+0.00.479.691 E cmn  common_init_: failed to load model '../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf'
+0.00.479.699 E llama_completion: error: unable to create context
++ grep -E 'eval time|load time' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/e2e_cpu_moe_conflict.log
++ tail -3
+
+==== perplexity (must be identical) ====
++ PPL=(-m "$MODEL" -ngl 99 -fit off -f "$REPO/README.md" -c 512 --chunks 6)
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-perplexity -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -f /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/README.md -c 512 --chunks 6
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-perplexity -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -f /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/README.md -c 512 --chunks 6 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 16
++ grep -E 'Final estimate|^\[' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/ppl_base.log
++ tail -2
+[1]2.7052,[2]5.0448,[3]5.3762,
+0.01.847.418 I Final estimate: PPL = 5.3762 +/- 0.55548
++ grep -E 'Final estimate|^\[' /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/gh200/results/ppl_off16.log
++ tail -2
+[1]2.7052,[2]5.0448,[3]5.3762,
+0.10.390.186 I Final estimate: PPL = 5.3762 +/- 0.55548
+
+==== placement and HBM after warm-up (llama-server) ====
++ serve base
++ local name=base
++ shift
++ local pid=1606820
++ python3 -
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-server -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off --port 8089 -c 4096

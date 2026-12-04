@@ -1,0 +1,140 @@
++ date
+Fri Dec  4 22:53:34 JST 2026
++ hostname
+gh1
++ git -C /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp log -1 --oneline
+017c3a7 ggml-et : fix global barrier shire fan-out and pin counter to .data (#33478)
++ OFF=(--moe-offload-counts "$COUNTS")
++ BB=(-m "$MODEL" -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16)
++ bench base
++ local name=base
++ shift
++ local smi=1609009
++ nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 250
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-batched-bench -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16
++ local rc=0
++ kill 1609009
++ wait 1609009
+== base (exit code 0), peak HBM used: 62030 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.153 |  3339.03 |    0.571 |   224.24 |    0.724 |   883.80 |
+|   512 |    128 |    4 |   2560 |    0.466 |  4392.92 |    1.014 |   505.11 |    1.480 |  1729.90 |
+|   512 |    128 |   16 |  10240 |    1.853 |  4419.85 |    2.570 |   796.92 |    4.423 |  2314.99 |
++ bench off40 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 40
++ local name=off40
++ shift
++ local smi=1609096
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-batched-bench -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 40
++ nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 250
++ local rc=0
++ kill 1609096
++ wait 1609096
+== off40 (exit code 0), peak HBM used: 45081 MiB
+0.00.920.383 I log_placement: MoE offload: total: gpu 3249 experts 40.000 GiB, cpu 1359 experts 16.731 GiB, weighted gpu hit rate 0.935978
+0.05.578.439 I llama_moe_offload_alloc: MoE offload: placed expert buffers: 40.182 GiB device, 16.553 GiB host
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.164 |  3131.25 |    0.713 |   179.55 |    0.876 |   730.24 |
+|   512 |    128 |    4 |   2560 |    0.514 |  3985.68 |    1.352 |   378.64 |    1.866 |  1371.87 |
+|   512 |    128 |   16 |  10240 |    2.042 |  4010.79 |    2.813 |   728.14 |    4.855 |  2109.11 |
++ bench off28 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 28
++ local name=off28
++ shift
++ local smi=1609192
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-batched-bench -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 28
++ nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 250
++ local rc=0
++ kill 1609192
++ wait 1609192
+== off28 (exit code 0), peak HBM used: 32786 MiB
+0.00.930.374 I log_placement: MoE offload: total: gpu 2274 experts 27.996 GiB, cpu 2334 experts 28.735 GiB, weighted gpu hit rate 0.870737
+0.04.878.790 I llama_moe_offload_alloc: MoE offload: placed expert buffers: 28.211 GiB device, 28.525 GiB host
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.191 |  2686.40 |    0.798 |   160.40 |    0.989 |   647.39 |
+|   512 |    128 |    4 |   2560 |    0.620 |  3304.94 |    1.630 |   314.20 |    2.249 |  1138.17 |
+|   512 |    128 |   16 |  10240 |    2.460 |  3329.89 |    3.182 |   643.61 |    5.642 |  1814.90 |
++ bench off16 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 16
++ local name=off16
++ shift
++ local smi=1609285
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-batched-bench -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-budget-gib 16
++ nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 250
++ local rc=0
++ kill 1609285
++ wait 1609285
+== off16 (exit code 0), peak HBM used: 20469 MiB
+0.00.927.277 I log_placement: MoE offload: total: gpu 1299 experts 15.992 GiB, cpu 3309 experts 40.738 GiB, weighted gpu hit rate 0.768760
+0.04.079.584 I llama_moe_offload_alloc: MoE offload: placed expert buffers: 16.166 GiB device, 40.570 GiB host
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.246 |  2079.44 |    0.904 |   141.57 |    1.150 |   556.34 |
+|   512 |    128 |    4 |   2560 |    0.838 |  2443.91 |    2.045 |   250.34 |    2.883 |   887.91 |
+|   512 |    128 |   16 |  10240 |    3.340 |  2452.82 |    3.940 |   519.77 |    7.280 |  1406.59 |
++ bench off0 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 0
++ local name=off0
++ shift
++ local smi=1609378
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-batched-bench -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 0
++ nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 250
++ local rc=0
++ kill 1609378
++ wait 1609378
+== off0 (exit code 0), peak HBM used: 3911 MiB
+0.00.928.505 I log_placement: MoE offload: total: gpu 0 experts 0.000 GiB, cpu 4608 experts 56.731 GiB, weighted gpu hit rate 0.000000
+0.02.900.312 I llama_moe_offload_alloc: MoE offload: placed expert buffers: 0.000 GiB device, 56.736 GiB host
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.325 |  1577.18 |    1.032 |   124.03 |    1.357 |   471.74 |
+|   512 |    128 |    4 |   2560 |    1.151 |  1779.31 |    2.556 |   200.28 |    3.707 |   690.52 |
+|   512 |    128 |   16 |  10240 |    4.583 |  1787.64 |    5.492 |   372.93 |   10.074 |  1016.46 |
++ bench all_gpu_placed --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 4608
++ local name=all_gpu_placed
++ shift
++ local smi=1609468
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-batched-bench -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16 --moe-offload-counts /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/moe_offload/counts/SYNTHETIC_gpt-oss-120b_zipf.json --moe-offload-gpu-experts 4608
++ nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 250
++ local rc=0
++ kill 1609468
++ wait 1609468
+== all_gpu_placed (exit code 0), peak HBM used: 63037 MiB
+0.00.927.695 I log_placement: MoE offload: total: gpu 4608 experts 56.731 GiB, cpu 0 experts 0.000 GiB, weighted gpu hit rate 1.000000
+0.06.378.112 I llama_moe_offload_alloc: MoE offload: placed expert buffers: 56.736 GiB device, 0.000 GiB host
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.153 |  3345.66 |    0.583 |   219.69 |    0.736 |   869.94 |
+|   512 |    128 |    4 |   2560 |    0.470 |  4359.21 |    1.032 |   496.17 |    1.502 |  1704.72 |
+|   512 |    128 |   16 |  10240 |    1.866 |  4389.94 |    3.264 |   627.47 |    5.130 |  1996.10 |
++ bench cpu_moe --cpu-moe
++ local name=cpu_moe
++ shift
++ local smi=1609564
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-batched-bench -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16 --cpu-moe
++ nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 250
++ local rc=0
++ kill 1609564
++ wait 1609564
+== cpu_moe (exit code 0), peak HBM used: 4077 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.274 |  1870.87 |    1.652 |    77.47 |    1.926 |   332.30 |
+|   512 |    128 |    4 |   2560 |    0.923 |  2218.35 |    3.191 |   160.43 |    4.115 |   622.16 |
+|   512 |    128 |   16 |  10240 |    3.695 |  2216.94 |    8.776 |   233.37 |   12.471 |   821.10 |
++ bench n_cpu_moe18 --n-cpu-moe 18
++ local name=n_cpu_moe18
++ shift
++ local smi=1609654
++ /workspace/moeoffloadexperimenttest/llamacpp3/llama.cpp/build-gh200/bin/llama-batched-bench -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -ngl 99 -fit off -lv 4 -c 16384 -b 2048 -ub 512 -npp 512 -ntg 128 -npl 1,4,16 --n-cpu-moe 18
++ nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 250
++ local rc=0
++ kill 1609654
++ wait 1609654
+== n_cpu_moe18 (exit code 0), peak HBM used: 33167 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.212 |  2416.95 |    1.086 |   117.81 |    1.298 |   492.96 |
+|   512 |    128 |    4 |   2560 |    0.717 |  2855.73 |    1.985 |   257.90 |    2.702 |   947.31 |
+|   512 |    128 |   16 |  10240 |    2.829 |  2895.57 |    5.489 |   373.09 |    8.318 |  1231.01 |
++ date
+Fri Dec  4 22:56:03 JST 2026

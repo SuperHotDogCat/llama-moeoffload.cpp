@@ -1,0 +1,229 @@
++ date
+Fri Dec  4 22:19:28 JST 2026
++ hostname
+gh1
++ bash ./gh200_env_check.sh
+
+==== Host ====
+Linux gh1 5.14.0-741.28.1.el9_9.aarch64+64k #1 SMP PREEMPT_DYNAMIC Fri Nov 27 18:28:40 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+CPU arch: aarch64
+Page size: 65536 bytes
+THP: [always] madvise never
+
+==== GPU / driver ====
+index, name, memory.total [MiB], memory.used [MiB], driver_version
+0, NVIDIA GH200 480GB, 97871 MiB, 7 MiB, 620.70.10
+
+    Addressing Mode                                    : ATS
+    Product Name                                       : NVIDIA GH200 480GB
+CUDA Version                                           : 13.5 [Deprecated; will be removed in CUDA 14.0. Use CUDA UMD Version instead]
+
+==== CUDA toolkit ====
+Cuda compilation tools, release 13.4, V13.4.59
+Build cuda_13.4.r13.4/compiler.38657139_0
+/usr/local/cuda/include/cuda.h:
+#define CUDA_VERSION 13040
+  CU_MEM_LOCATION_TYPE_HOST_NUMA: present
+  CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID: present
+/usr/local/cuda/include/cuda.h:
+#define CUDA_VERSION 13040
+  CU_MEM_LOCATION_TYPE_HOST_NUMA: present
+  CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID: present
+
+==== NUMA topology (look for a node holding GPU HBM, ~96-144 GB with no CPUs) ====
+available: 9 nodes (0-8)
+node 0 cpus: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71
+node 0 size: 489905 MB
+node 0 free: 456678 MB
+node 1 cpus:
+node 1 size: 97280 MB
+node 1 free: 97273 MB
+node 2 cpus:
+node 2 size: 0 MB
+node 2 free: 0 MB
+node 3 cpus:
+node 3 size: 0 MB
+node 3 free: 0 MB
+node 4 cpus:
+node 4 size: 0 MB
+node 4 free: 0 MB
+node 5 cpus:
+node 5 size: 0 MB
+node 5 free: 0 MB
+node 6 cpus:
+node 6 size: 0 MB
+node 6 free: 0 MB
+node 7 cpus:
+node 7 size: 0 MB
+node 7 free: 0 MB
+node 8 cpus:
+node 8 size: 0 MB
+node 8 free: 0 MB
+node distances:
+node   0   1   2   3   4   5   6   7   8 
+  0:  10  80  80  80  80  80  80  80  80 
+  1:  80  10  11  11  11  11  11  11  11 
+  2:  80  11  10  11  11  11  11  11  11 
+  3:  80  11  11  10  11  11  11  11  11 
+  4:  80  11  11  11  10  11  11  11  11 
+  5:  80  11  11  11  11  10  11  11  11 
+  6:  80  11  11  11  11  11  10  11  11 
+  7:  80  11  11  11  11  11  11  10  11 
+  8:  80  11  11  11  11  11  11  11  10 
+
+==== Python / PyTorch (optional) ====
+torch 2.14.0a0+4fdf77b940.nv26.08 cuda 13.4 available True
+  [0] NVIDIA GH200 480GB 95.0 GiB cc=9.0
+
+==== Device attributes via CUDA runtime (optional, needs nvcc) ====
+dev 0: pageableMemoryAccess=1 usesHostPageTables(ATS)=1 concurrentManaged=1 hostNumaId=0
+
+==== Verdict hints ====
+- GH200 expected: aarch64, 'Addressing Mode: ATS', pageableMemoryAccess=1, usesHostPageTables=1.
+- egm backend needs CU_MEM_LOCATION_TYPE_HOST_NUMA in cuda.h and a valid hostNumaId.
+- numa backend with GPU-side mbind needs HBM visible as a CPU-less NUMA node.
+
+==== extra: toolchain ====
++ which nvcc cmake gcc g++ ninja
+/usr/local/cuda/bin/nvcc
+/usr/local/bin/cmake
+/usr/bin/gcc
+/usr/bin/g++
+/usr/local/bin/ninja
++ cmake --version
++ head -1
+cmake version 3.31.6
++ gcc --version
++ head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ nvcc --version
++ tail -2
+Cuda compilation tools, release 13.4, V13.4.59
+Build cuda_13.4.r13.4/compiler.38657139_0
++ echo 'CUDA_HOME=/usr/local/cuda CUDA_VISIBLE_DEVICES='
+CUDA_HOME=/usr/local/cuda CUDA_VISIBLE_DEVICES=
+
+==== extra: driver / UVM params (access-counter migration settings) ====
++ grep -iE 'egm|numa|ats|cdmm' /proc/driver/nvidia/params
+EnableNUMA: 1
+CoherentGPUMemoryMode: "numa"
++ grep -H . /sys/module/nvidia_uvm/parameters/uvm_ats_mode /sys/module/nvidia_uvm/parameters/uvm_block_cpu_to_cpu_copy_with_ce /sys/module/nvidia_uvm/parameters/uvm_channel_gpfifo_loc /sys/module/nvidia_uvm/parameters/uvm_channel_gpput_loc /sys/module/nvidia_uvm/parameters/uvm_channel_num_gpfifo_entries /sys/module/nvidia_uvm/parameters/uvm_channel_pushbuffer_loc /sys/module/nvidia_uvm/parameters/uvm_conf_computing_channel_iv_rotation_limit /sys/module/nvidia_uvm/parameters/uvm_cpu_chunk_allocation_sizes /sys/module/nvidia_uvm/parameters/uvm_debug_enable_push_acquire_info /sys/module/nvidia_uvm/parameters/uvm_debug_enable_push_desc /sys/module/nvidia_uvm/parameters/uvm_debug_prints /sys/module/nvidia_uvm/parameters/uvm_disable_hmm /sys/module/nvidia_uvm/parameters/uvm_disable_sam_migration /sys/module/nvidia_uvm/parameters/uvm_downgrade_force_membar_sys /sys/module/nvidia_uvm/parameters/uvm_enable_builtin_tests /sys/module/nvidia_uvm/parameters/uvm_enable_debug_procfs /sys/module/nvidia_uvm/parameters/uvm_enable_va_space_mm /sys/module/nvidia_uvm/parameters/uvm_exp_gpu_cache_peermem /sys/module/nvidia_uvm/parameters/uvm_exp_gpu_cache_sysmem /sys/module/nvidia_uvm/parameters/uvm_fault_force_sysmem /sys/module/nvidia_uvm/parameters/uvm_force_conf_computing /sys/module/nvidia_uvm/parameters/uvm_global_oversubscription /sys/module/nvidia_uvm/parameters/uvm_leak_checker /sys/module/nvidia_uvm/parameters/uvm_page_table_location /sys/module/nvidia_uvm/parameters/uvm_peer_copy /sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_batch_count /sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_migration_enable /sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_threshold /sys/module/nvidia_uvm/parameters/uvm_perf_dynamic_threshold_enable /sys/module/nvidia_uvm/parameters/uvm_perf_dynamic_threshold_log_adjustments /sys/module/nvidia_uvm/parameters/uvm_perf_dynamic_threshold_max_rate_mib_per_sec /sys/module/nvidia_uvm/parameters/uvm_perf_dynamic_threshold_min_rate_mib_per_sec /sys/module/nvidia_uvm/parameters/uvm_perf_fault_batch_count /sys/module/nvidia_uvm/parameters/uvm_perf_fault_coalesce /sys/module/nvidia_uvm/parameters/uvm_perf_fault_max_batches_per_service /sys/module/nvidia_uvm/parameters/uvm_perf_fault_max_throttle_per_service /sys/module/nvidia_uvm/parameters/uvm_perf_fault_replay_policy /sys/module/nvidia_uvm/parameters/uvm_perf_fault_replay_update_put_ratio /sys/module/nvidia_uvm/parameters/uvm_perf_lapse_vote_threshold /sys/module/nvidia_uvm/parameters/uvm_perf_map_remote_on_eviction /sys/module/nvidia_uvm/parameters/uvm_perf_map_remote_on_native_atomics_fault /sys/module/nvidia_uvm/parameters/uvm_perf_migrate_cpu_preunmap_block_order /sys/module/nvidia_uvm/parameters/uvm_perf_migrate_cpu_preunmap_enable /sys/module/nvidia_uvm/parameters/uvm_perf_pma_batch_nonpinned_order /sys/module/nvidia_uvm/parameters/uvm_perf_prefetch_enable /sys/module/nvidia_uvm/parameters/uvm_perf_prefetch_min_faults /sys/module/nvidia_uvm/parameters/uvm_perf_prefetch_threshold /sys/module/nvidia_uvm/parameters/uvm_perf_reenable_prefetch_faults_lapse_msec /sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_enable /sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_epoch /sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_lapse_usec /sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_max_resets /sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_nap /sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_pin /sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_pin_threshold /sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_threshold /sys/module/nvidia_uvm/parameters/uvm_release_asserts /sys/module/nvidia_uvm/parameters/uvm_release_asserts_dump_stack /sys/module/nvidia_uvm/parameters/uvm_release_asserts_set_global_error
++ grep -iE 'access_counter|ats|migrat|numa|thrash'
+/sys/module/nvidia_uvm/parameters/uvm_ats_mode:1
+/sys/module/nvidia_uvm/parameters/uvm_disable_sam_migration:N
+/sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_batch_count:256
+/sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_migration_enable:-1
+/sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_threshold:256
+/sys/module/nvidia_uvm/parameters/uvm_perf_migrate_cpu_preunmap_block_order:2
+/sys/module/nvidia_uvm/parameters/uvm_perf_migrate_cpu_preunmap_enable:1
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_enable:1
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_epoch:2000
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_lapse_usec:500
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_max_resets:4
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_nap:1
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_pin:300
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_pin_threshold:10
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_threshold:3
++ nvidia-smi -q
++ grep -iE -A2 'egm|numa|addressing'
++ head -40
+    Addressing Mode                                    : ATS
+    MIG Mode
+        Current                                        : Disabled
+--
+        EGM                                            : disabled
+
++ nvidia-smi topo -m
+	[4mGPU0	NIC0	NIC1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	SYS	SYS	0-71	0,2-8		1
+NIC0	SYS	 X 	PIX				
+NIC1	SYS	PIX	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+NIC Legend:
+
+  NIC0: mlx5_0
+  NIC1: mlx5_1
+
++ cat /proc/cmdline
+BOOT_IMAGE=(hd0,gpt2)/vmlinuz-5.14.0-741.28.1.el9_9.aarch64+64k root=/dev/mapper/rl-root ro rd.lvm.lv=rl/root rd.lvm.lv=rl/swap earlycon ipv6.disable=1 module_blacklist=nouveau acpi_power_meter.force_cap_on=y numa_balancing=disable init_on_alloc=0 preempt=none iommu.passthrough=0 rd.driver.blacklist=nouveau rd.driver.blacklist=nova-core crashkernel=auto
++ cat /proc/self/cgroup
+0::/
++ ulimit -l
+unlimited
++ grep -H MemTotal /sys/devices/system/node/node0/meminfo /sys/devices/system/node/node1/meminfo /sys/devices/system/node/node2/meminfo /sys/devices/system/node/node3/meminfo /sys/devices/system/node/node4/meminfo /sys/devices/system/node/node5/meminfo /sys/devices/system/node/node6/meminfo /sys/devices/system/node/node7/meminfo /sys/devices/system/node/node8/meminfo
+/sys/devices/system/node/node0/meminfo:Node 0 MemTotal:       501663360 kB
+/sys/devices/system/node/node1/meminfo:Node 1 MemTotal:       99614720 kB
+/sys/devices/system/node/node2/meminfo:Node 2 MemTotal:              0 kB
+/sys/devices/system/node/node3/meminfo:Node 3 MemTotal:              0 kB
+/sys/devices/system/node/node4/meminfo:Node 4 MemTotal:              0 kB
+/sys/devices/system/node/node5/meminfo:Node 5 MemTotal:              0 kB
+/sys/devices/system/node/node6/meminfo:Node 6 MemTotal:              0 kB
+/sys/devices/system/node/node7/meminfo:Node 7 MemTotal:              0 kB
+/sys/devices/system/node/node8/meminfo:Node 8 MemTotal:              0 kB
++ grep -H . /sys/kernel/mm/transparent_hugepage/defrag
+/sys/kernel/mm/transparent_hugepage/defrag:always defer defer+madvise [madvise] never
++ cat /proc/sys/kernel/numa_balancing
+0
+
+==== extra: backend feasibility probe ====
++++ command -v nvcc
+++ readlink -f /usr/local/cuda/bin/nvcc
++ NVCC_BIN=/usr/local/cuda-13.4/bin/nvcc
++++ dirname /usr/local/cuda-13.4/bin/nvcc
+++ dirname /usr/local/cuda-13.4/bin
++ INC=/usr/local/cuda-13.4/include
++ DEFS=
++ grep -q 'CU_MEM_LOCATION_TYPE_HOST_NUMA\b' /usr/local/cuda-13.4/include/cuda.h
++ DEFS=' -DHAVE_HOST_NUMA_LOC'
++ grep -q 'CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID\b' /usr/local/cuda-13.4/include/cuda.h
++ DEFS=' -DHAVE_HOST_NUMA_LOC -DHAVE_HOST_NUMA_ID'
++ grep -q 'CU_DEVICE_ATTRIBUTE_NUMA_ID\b' /usr/local/cuda-13.4/include/cuda.h
++ DEFS=' -DHAVE_HOST_NUMA_LOC -DHAVE_HOST_NUMA_ID -DHAVE_NUMA_ID'
+++ mktemp -d
++ TMPD=/tmp/tmp.AwR4bPL9tK
++ nvcc -O2 -std=c++17 -arch=sm_90 -DHAVE_HOST_NUMA_LOC -DHAVE_HOST_NUMA_ID -DHAVE_NUMA_ID -o /tmp/tmp.AwR4bPL9tK/probe_backends probe_backends.cu -lcuda
++ /tmp/tmp.AwR4bPL9tK/probe_backends
+device 0: NVIDIA GH200 480GB  driver_api=13050 runtime=13040
+  pageableMemoryAccess=1 usesHostPageTables(ATS)=1 gpuMemNumaId=1 hostNumaId=0 pagesize=65536
+
+---- egm: cuMemCreate DEVICE + HOST_NUMA in one VA range ----
+  granularity DEVICE min=2097152 rec=2097152 | HOST_NUMA(0) min=2097152 rec=2097152
+  mixed G/C/G/C range 128 MiB: H2D memcpy ok, GPU sum MATCH
+  GPU read bw from DEVICE chunk: 166.2 GB/s
+  GPU read bw from HOST_NUMA chunk: 62.9 GB/s
+  cuMemSetAccess(HOST_NUMA location) on a host chunk: ok (0)
+  CPU read of host chunk: MATCH
+  RESULT egm: OK
+
+---- numa: mmap + mbind(GPU node 1 | CPU node 0), GPU access via ATS ----
+  mbind with unaligned addr -> Invalid argument (expected EINVAL)
+  after CPU first touch, GPU half:   node1:8192   (negative = -errno, e.g. -2 ENOENT not present, -14 EFAULT)
+  after CPU first touch, CPU half:   node0:8192   (negative = -errno, e.g. -2 ENOENT not present, -14 EFAULT)
+  GPU kernel reads the mbind'ed range directly: MATCH
+  GPU read bw: HBM-node pages 1326.1 GB/s, CPU-node pages 359.6 GB/s
+  after 200 GPU passes, GPU half:    node1:8192   (negative = -errno, e.g. -2 ENOENT not present, -14 EFAULT)
+  after 200 GPU passes, CPU half:    node0:8192   (negative = -errno, e.g. -2 ENOENT not present, -14 EFAULT)
+  cudaMemcpy(H2D, pageable src) into CPU-node half: ok, data MATCH
+  cudaMemcpyAsync(H2D, pinned src) into GPU-node half: ok, data MATCH
+  cudaMemsetAsync across the GPU/CPU boundary: ok, data MATCH
+  after copies, GPU half:            node1:8192   (negative = -errno, e.g. -2 ENOENT not present, -14 EFAULT)
+  after copies, CPU half:            node0:8192   (negative = -errno, e.g. -2 ENOENT not present, -14 EFAULT)
+  RESULT numa: OK
+
+PROBE OVERALL: OK
++ echo 'probe exit code: 0'
+probe exit code: 0
++ rm -rf /tmp/tmp.AwR4bPL9tK
+
+==== done: Fri Dec  4 22:19:39 JST 2026 ====
