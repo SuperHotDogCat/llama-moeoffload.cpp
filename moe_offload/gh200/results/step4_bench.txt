@@ -1,0 +1,25 @@
+date: 2026-12-04T21:44:23+09:00 model: ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf counts: moe_offload/counts_SYNTHETIC_gpt-oss-120b.json
+==== base () rc=0 peak device memory 62735 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|   512 |    128 |    1 |    640 |    0.154 |  3332.53 |    0.571 |   224.32 |    0.724 |   883.66 |
+==== off40 (--moe-offload-counts moe_offload/counts_SYNTHETIC_gpt-oss-120b.json --moe-offload-gpu-budget-gib 40) rc=0 peak device memory 45780 MiB
+0.00.916.357 I llama_moe_offload_apply: MoE offload: 3249 of 4608 experts in device memory, weighted GPU hit rate 0.9186
+0.00.928.020 I llama_moe_offload_apply: MoE offload: CUDA0: placed expert tensors 40.174 GiB in device memory, 16.561 GiB in host memory
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|   512 |    128 |    1 |    640 |    0.166 |  3075.20 |    0.721 |   177.58 |    0.887 |   721.31 |
+==== off20 (--moe-offload-counts moe_offload/counts_SYNTHETIC_gpt-oss-120b.json --moe-offload-gpu-budget-gib 20) rc=0 peak device memory 25287 MiB
+0.00.917.660 I llama_moe_offload_apply: MoE offload: 1624 of 4608 experts in device memory, weighted GPU hit rate 0.7656
+0.00.931.019 I llama_moe_offload_apply: MoE offload: CUDA0: placed expert tensors 20.186 GiB in device memory, 36.549 GiB in host memory
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|   512 |    128 |    1 |    640 |    0.227 |  2257.92 |    0.867 |   147.60 |    1.094 |   585.02 |
+==== off10 (--moe-offload-counts moe_offload/counts_SYNTHETIC_gpt-oss-120b.json --moe-offload-gpu-budget-gib 10) rc=0 peak device memory 14984 MiB
+0.00.921.068 I llama_moe_offload_apply: MoE offload: 812 of 4608 experts in device memory, weighted GPU hit rate 0.6239
+0.00.930.154 I llama_moe_offload_apply: MoE offload: CUDA0: placed expert tensors 10.116 GiB in device memory, 46.620 GiB in host memory
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|   512 |    128 |    1 |    640 |    0.273 |  1876.56 |    0.938 |   136.43 |    1.211 |   528.48 |
+==== ncmoe36 (--n-cpu-moe 36) rc=0 peak device memory 4719 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|   512 |    128 |    1 |    640 |    0.274 |  1870.93 |    1.648 |    77.67 |    1.922 |   333.06 |
+==== ncmoe18 (--n-cpu-moe 18) rc=0 peak device memory 33814 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|   512 |    128 |    1 |    640 |    0.212 |  2416.60 |    1.057 |   121.05 |    1.269 |   504.23 |

@@ -1,0 +1,133 @@
+date: 2026-12-04T21:33:57+09:00 host: gh1 commit: d293b7d changed files: 17
+repo: /workspace/moeoffloadexperimenttest/llamacpp2/llama.cpp build: build-gh200-ee0971 cmake: /usr/local/bin/cmake (cmake version 3.31.6)
+Build cuda_13.4.r13.4/compiler.38657139_0
+==== configure + build
+configure rc=0
+-- Configuring done (0.7s)
+-- Generating done (1.9s)
+-- Build files have been written to: /workspace/moeoffloadexperimenttest/llamacpp2/llama.cpp/build-gh200-ee0971
+build rc=0
+BUILD=PASS
+==== CPU unit test
+all MoE offload tests passed
+rc=0
+==== oracle comparison
+300/300 cases match plan_placement.py
+rc=0
+==== GPU placed-buffer test
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 97280 MiB):
+  Device 0: NVIDIA GH200 480GB, compute capability 9.0, VMM: yes, VRAM: 97280 MiB
+info: device 0 egm 1 numa 1 uvm 1 egm_gran 2097152 page 65536 gpu_node 1 cpu_node 0
+== numa rounding gpu-up: slab 4406400 gran 65536 total 35258368 runs 6, device memory delta 16.9 MiB
+   run [0, 4456448) gpu
+   run [4456448, 13172736) cpu
+   run [13172736, 22085632) gpu
+   run [22085632, 26411008) cpu
+   run [26411008, 30867456) gpu
+   run [30867456, 35258368) cpu
+   mul_mat_id n_used 4 n_tokens    1: identical
+   mul_mat_id n_used 4 n_tokens    8: identical
+   mul_mat_id n_used 4 n_tokens   64: identical
+   mul_mat_id n_used 4 n_tokens  512: identical
+   pages moved after GPU reads: 0
+== numa rounding gpu-down: slab 4406400 gran 65536 total 35258368 runs 6, device memory delta 0.0 MiB
+   run [0, 4390912) gpu
+   run [4390912, 13238272) cpu
+   run [13238272, 22020096) gpu
+   run [22020096, 26476544) cpu
+   run [26476544, 30801920) gpu
+   run [30801920, 35258368) cpu
+   mul_mat_id n_used 4 n_tokens    1: identical
+   mul_mat_id n_used 4 n_tokens    8: identical
+   mul_mat_id n_used 4 n_tokens   64: identical
+   mul_mat_id n_used 4 n_tokens  512: identical
+   pages moved after GPU reads: 0
+== egm rounding gpu-up: slab 4406400 gran 2097152 total 35651584 runs 6, device memory delta 22.0 MiB
+   run [0, 6291456) gpu
+   run [6291456, 12582912) cpu
+   run [12582912, 23068672) gpu
+   run [23068672, 25165824) cpu
+   run [25165824, 31457280) gpu
+   run [31457280, 35651584) cpu
+   mul_mat_id n_used 4 n_tokens    1: identical
+   mul_mat_id n_used 4 n_tokens    8: identical
+   mul_mat_id n_used 4 n_tokens   64: identical
+   mul_mat_id n_used 4 n_tokens  512: identical
+== egm rounding gpu-down: slab 4406400 gran 2097152 total 35651584 runs 6, device memory delta 12.0 MiB
+   run [0, 4194304) gpu
+   run [4194304, 14680064) cpu
+   run [14680064, 20971520) gpu
+   run [20971520, 27262976) cpu
+   run [27262976, 29360128) gpu
+   run [29360128, 35651584) cpu
+   mul_mat_id n_used 4 n_tokens    1: identical
+   mul_mat_id n_used 4 n_tokens    8: identical
+   mul_mat_id n_used 4 n_tokens   64: identical
+   mul_mat_id n_used 4 n_tokens  512: identical
+== uvm rounding gpu-up: slab 4406400 gran 65536 total 35258368 runs 6, device memory delta 22.0 MiB
+   run [0, 4456448) gpu
+   run [4456448, 13172736) cpu
+   run [13172736, 22085632) gpu
+   run [22085632, 26411008) cpu
+   run [26411008, 30867456) gpu
+   run [30867456, 35258368) cpu
+   mul_mat_id n_used 4 n_tokens    1: identical
+   mul_mat_id n_used 4 n_tokens    8: identical
+   mul_mat_id n_used 4 n_tokens   64: identical
+   mul_mat_id n_used 4 n_tokens  512: identical
+== uvm rounding gpu-down: slab 4406400 gran 65536 total 35258368 runs 6, device memory delta 22.0 MiB
+   run [0, 4390912) gpu
+   run [4390912, 13238272) cpu
+   run [13238272, 22020096) gpu
+   run [22020096, 26476544) cpu
+   run [26476544, 30801920) gpu
+   run [30801920, 35258368) cpu
+   mul_mat_id n_used 4 n_tokens    1: identical
+   mul_mat_id n_used 4 n_tokens    8: identical
+   mul_mat_id n_used 4 n_tokens   64: identical
+   mul_mat_id n_used 4 n_tokens  512: identical
+== speed: 8 experts x 4.2 MiB, n_used 4, n_tokens 1 and 32
+   numa n_tokens  1: HBM 0.023 ms (774 GB/s), host 0.062 ms (284 GB/s)
+   numa n_tokens 32: HBM 0.070 ms (502 GB/s), host 0.183 ms (192 GB/s)
+   egm n_tokens  1: HBM 0.021 ms (821 GB/s), host 0.222 ms (79 GB/s)
+   egm n_tokens 32: HBM 0.070 ms (503 GB/s), host 0.489 ms (72 GB/s)
+   uvm n_tokens  1: HBM 0.021 ms (822 GB/s), host 0.054 ms (329 GB/s)
+   uvm n_tokens 32: HBM 0.069 ms (507 GB/s), host 0.074 ms (477 GB/s)
+== leak check: RSS +0 KiB, device memory +0.0 MiB
+PLACED_BUFFER_TEST=PASS
+rc=0
+==== existing MUL_MAT_ID backend tests (CUDA vs CPU)
+  Backend CUDA0: [1;32mOK[0m
+Backend 2/2: CPU
+  Skipping
+2/2 backends passed
+[1;32mOK[0m
+==== placement probe (fixed)
+== attributes (device 0, CUDA_VERSION 13040)
+  pageableMemoryAccess=1 usesHostPageTables=1 vmm=1 hostNumaId=0 numaConfig=1 numaId(GPU mem node)=1 pagesize=65536
+== baseline cudaMalloc (HBM)
+  cudaMalloc                         read 1024 MiB:   1614.2 GB/s  sum OK
+== egm: VMM with DEVICE + HOST_NUMA chunks
+  granularity DEVICE min=2097152 rec=2097152  HOST_NUMA min=2097152 rec=2097152
+  chunk 0 location.type=1 (1=DEVICE, 3=HOST_NUMA) id=0
+  chunk 1 location.type=3 (1=DEVICE, 3=HOST_NUMA) id=0
+  egm H2D cudaMemcpy over both chunks: done
+  egm DEVICE chunk                   read 512 MiB:   1020.3 GB/s  sum OK
+  egm HOST_NUMA chunk                read 512 MiB:     90.2 GB/s  sum OK
+  EGM_OK=1
+== numa: mmap + mbind (MPOL_BIND), CPU first touch, GPU reads via ATS
+  mbind gpu-half rc=0 cpu-half rc=0 errno=2 (No such file or directory)
+  mbind with unaligned addr rc=-1 (expect -1/EINVAL) errno=22
+  move_pages node per 1/8 of range (expect 1 x4 then 0 x4): 1 1 1 1 0 0 0 0
+  numa GPU-node half (ATS)           read 512 MiB:   1021.9 GB/s  sum OK
+  numa CPU-node half (ATS, C2C)      read 512 MiB:    352.2 GB/s  sum OK
+  move_pages after GPU reads: 1 1 1 1 0 0 0 0
+  cudaMemcpy(H2D) into mbind memory: no error, data OK
+  NUMA_OK=1
+== uvm: cudaMallocManaged pageable check
+  managed (no advice, 1st touch)     read 1024 MiB:   1620.1 GB/s  sum OK
+==== uvm module parameters
+uvm_ats_mode=1
+uvm_perf_access_counter_migration_enable=-1
+uvm_disable_sam_migration=N
+uvm_perf_access_counter_threshold=256

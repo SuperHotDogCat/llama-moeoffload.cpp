@@ -1,0 +1,88 @@
+date: 2026-12-04T21:38:30+09:00 model: ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf counts: moe_offload/counts_SYNTHETIC_gpt-oss-120b.json
+-rw-r--r-- 1 root root 63387346208 Dec  4 18:02 ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf
+==== base: 
+[base_gen] rc=0 peak device memory 65638 MiB
+[base_ppl] rc=0 peak device memory 61020 MiB
+/workspace/moeoffloadexperimenttest/llamacpp2/llama.cpp/moe_offload/gh200/results/e2e_base_ppl.log:0.01.679.055 I perplexity: 0.18 seconds per pass - ETA 0.03.695.192 I Final estimate: PPL = 5.1653 +/- 0.19396
+==== off20: --moe-offload-counts moe_offload/counts_SYNTHETIC_gpt-oss-120b.json --moe-offload-gpu-budget-gib 20
+[off20_gen] rc=0 peak device memory 28217 MiB
+[off20_ppl] rc=0 peak device memory 23599 MiB
+/workspace/moeoffloadexperimenttest/llamacpp2/llama.cpp/moe_offload/gh200/results/e2e_off20_ppl.log:0.07.994.810 I perplexity: 0.28 seconds per pass - ETA 0.11.526.110 I Final estimate: PPL = 5.1653 +/- 0.19396
+-- placement vs oracle
+{
+ "num_layers": 36,
+ "gpu_experts": 1624,
+ "cpu_experts": 2984,
+ "gpu_fraction_of_experts": 0.352431,
+ "weighted_gpu_hit_rate": 0.765583,
+ "min_gpu_experts_in_a_layer": 45,
+ "max_gpu_experts_in_a_layer": 46,
+ "expert_bytes": 13219200,
+ "gpu_gib": 19.994,
+ "cpu_gib": 36.737,
+ "warning": "expert_bytes (13219200) is not a multiple of granularity (2097152); per-tensor slab sizes must be checked \u2014 see references/backends.md section 1"
+}
+oracle: /workspace/moeoffloadexperimenttest/llamacpp2/llama.cpp/moe_offload/plan_placement.py moe_offload/counts_SYNTHETIC_gpt-oss-120b.json --num-experts 128 --expert-bytes 13219200 --gpu-budget-gib 20 -o /tmp/tmpvdzak_k2/expected.json
+policy: llama global oracle global
+layers compared: 36, mismatching: 0 [], only in llama: []
+tensor blk.0.ffn_gate_exps.weight: numa gran 65536 gpu bytes 204488704 requested 202694400 runs 62
+tensor blk.0.ffn_down_exps.weight: numa gran 65536 gpu bytes 204488704 requested 202694400 runs 62
+tensor blk.0.ffn_up_exps.weight: numa gran 65536 gpu bytes 204488704 requested 202694400 runs 62
+effective - requested GPU bytes over 108 tensors: total 204905472 B, max per tensor 2448768 B
+PLACEMENT_MATCH=PASS
+-- pages after load (first snapshot) and at the end of the perplexity run
+bind:0: 5.849 GiB resident, on node 0: 5.849 GiB, elsewhere: 0.000 GiB {0: 6133376}
+bind:1: 3.326 GiB resident, on node 1: 3.326 GiB, elsewhere: 0.000 GiB {1: 3487104}
+NUMA_PLACEMENT_HELD=PASS
+bind:0: 36.549 GiB resident, on node 0: 36.549 GiB, elsewhere: 0.000 GiB {0: 38324928}
+bind:1: 20.186 GiB resident, on node 1: 20.186 GiB, elsewhere: 0.000 GiB {1: 21166656}
+NUMA_PLACEMENT_HELD=PASS
+-- output vs base
+GENERATION_IDENTICAL=PASS
+ppl chunks base: [1]2.7098 [2]5.0406 [3]5.3659 [4]4.8317 [5]4.5187 [6]4.8304 [7]5.0960 [8]4.8639 [9]4.9709 [10]5.1331 [11]5.0483 [12]5.1660 [13]5.3695 [14]5.3042 [15]5.3045 [16]5.1653 
+ppl chunks off20: [1]2.7098 [2]5.0406 [3]5.3659 [4]4.8317 [5]4.5187 [6]4.8304 [7]5.0960 [8]4.8639 [9]4.9709 [10]5.1331 [11]5.0483 [12]5.1660 [13]5.3695 [14]5.3042 [15]5.3045 [16]5.1653 
+PPL_IDENTICAL=PASS
+==== pl32: --moe-offload-counts moe_offload/counts_SYNTHETIC_gpt-oss-120b.json --moe-offload-gpu-experts-per-layer 32 --moe-offload-numa-rounding gpu-down
+[pl32_gen] rc=0 peak device memory 21910 MiB
+[pl32_ppl] rc=0 peak device memory 17291 MiB
+/workspace/moeoffloadexperimenttest/llamacpp2/llama.cpp/moe_offload/gh200/results/e2e_pl32_ppl.log:0.07.778.069 I perplexity: 0.31 seconds per pass - ETA 0.11.914.770 I Final estimate: PPL = 5.1653 +/- 0.19396
+-- placement vs oracle
+{
+ "num_layers": 36,
+ "gpu_experts": 1152,
+ "cpu_experts": 3456,
+ "gpu_fraction_of_experts": 0.25,
+ "weighted_gpu_hit_rate": 0.694012,
+ "min_gpu_experts_in_a_layer": 32,
+ "max_gpu_experts_in_a_layer": 32,
+ "expert_bytes": 13219200,
+ "gpu_gib": 14.183,
+ "cpu_gib": 42.548,
+ "warning": "expert_bytes (13219200) is not a multiple of granularity (2097152); per-tensor slab sizes must be checked \u2014 see references/backends.md section 1"
+}
+oracle: /workspace/moeoffloadexperimenttest/llamacpp2/llama.cpp/moe_offload/plan_placement.py moe_offload/counts_SYNTHETIC_gpt-oss-120b.json --num-experts 128 --expert-bytes 13219200 --gpu-experts-per-layer 32 -o /tmp/tmp5dw9ssru/expected.json
+policy: llama per-layer oracle per-layer
+layers compared: 36, mismatching: 0 [], only in llama: []
+tensor blk.0.ffn_gate_exps.weight: numa gran 65536 gpu bytes 139149312 requested 141004800 runs 54
+tensor blk.0.ffn_down_exps.weight: numa gran 65536 gpu bytes 139149312 requested 141004800 runs 54
+tensor blk.0.ffn_up_exps.weight: numa gran 65536 gpu bytes 139149312 requested 141004800 runs 54
+effective - requested GPU bytes over 108 tensors: total -167460864 B, max per tensor -2068480 B
+PLACEMENT_MATCH=PASS
+-- pages after load (first snapshot) and at the end of the perplexity run
+bind:0: 6.533 GiB resident, on node 0: 6.533 GiB, elsewhere: 0.000 GiB {0: 6849984}
+bind:1: 2.161 GiB resident, on node 1: 2.161 GiB, elsewhere: 0.000 GiB {1: 2265856}
+NUMA_PLACEMENT_HELD=PASS
+bind:0: 7.120 GiB resident, on node 0: 7.120 GiB, elsewhere: 0.000 GiB {0: 7466304}
+bind:1: 2.336 GiB resident, on node 1: 2.336 GiB, elsewhere: 0.000 GiB {1: 2448960}
+NUMA_PLACEMENT_HELD=PASS
+-- output vs base
+GENERATION_IDENTICAL=PASS
+ppl chunks base: [1]2.7098 [2]5.0406 [3]5.3659 [4]4.8317 [5]4.5187 [6]4.8304 [7]5.0960 [8]4.8639 [9]4.9709 [10]5.1331 [11]5.0483 [12]5.1660 [13]5.3695 [14]5.3042 [15]5.3045 [16]5.1653 
+ppl chunks pl32: [1]2.7098 [2]5.0406 [3]5.3659 [4]4.8317 [5]4.5187 [6]4.8304 [7]5.0960 [8]4.8639 [9]4.9709 [10]5.1331 [11]5.0483 [12]5.1660 [13]5.3695 [14]5.3042 [15]5.3045 [16]5.1653 
+PPL_IDENTICAL=PASS
+==== base generation
+ the development of the first computer, which was built in the 1940s. This early computer was a massive, room-sized machine that used vacuum tubes to process data. Over the next several decades, computers continued to evolve and become smaller, faster, and more powerful.
+
+In the 1970s, a new type of computer architecture called the "RISC" (Reduced Instruction Set Computing) was developed. This architecture was designed to be more efficient and easier to program than
+
+

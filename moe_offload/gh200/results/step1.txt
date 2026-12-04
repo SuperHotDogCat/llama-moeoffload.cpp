@@ -1,0 +1,152 @@
+date: 2026-12-04T21:01:19+09:00  host: gh1  commit: d293b7dad189d01344efb3784be2c6021788af67
+
+==== Host ====
+Linux gh1 5.14.0-741.28.1.el9_9.aarch64+64k #1 SMP PREEMPT_DYNAMIC Fri Nov 27 18:28:40 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+PRETTY_NAME="Rocky Linux 9.9 (Blue Onyx)"
+CPU arch: aarch64
+Page size: 65536 bytes
+THP: [always] madvise never
+
+==== GPU / driver ====
+index, name, memory.total [MiB], memory.used [MiB], driver_version
+0, NVIDIA GH200 480GB, 97871 MiB, 0 MiB, 620.70.10
+
+    Addressing Mode                                    : ATS
+CUDA Version                                           : 13.5 [Deprecated; will be removed in CUDA 14.0. Use CUDA UMD Version instead]
+    Product Name                                       : NVIDIA GH200 480GB
+
+==== CUDA toolkit ====
+Cuda compilation tools, release 13.5, V13.5.37
+Build cuda_13.5.r13.5/compiler.39125733_0
+/usr/local/cuda/include/cuda.h:
+#define CUDA_VERSION 13050
+  CU_MEM_LOCATION_TYPE_HOST_NUMA: present
+  CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID: present
+/usr/local/cuda/include/cuda.h:
+#define CUDA_VERSION 13050
+  CU_MEM_LOCATION_TYPE_HOST_NUMA: present
+  CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID: present
+
+==== NUMA topology (look for a node holding GPU HBM, ~96-144 GB with no CPUs) ====
+available: 9 nodes (0-8)
+node 0 cpus: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71
+node 0 size: 489905 MB
+node 0 free: 458449 MB
+node 1 cpus:
+node 1 size: 97280 MB
+node 1 free: 97280 MB
+node 2 cpus:
+node 2 size: 0 MB
+node 2 free: 0 MB
+node 3 cpus:
+node 3 size: 0 MB
+node 3 free: 0 MB
+node 4 cpus:
+node 4 size: 0 MB
+node 4 free: 0 MB
+node 5 cpus:
+node 5 size: 0 MB
+node 5 free: 0 MB
+node 6 cpus:
+node 6 size: 0 MB
+node 6 free: 0 MB
+node 7 cpus:
+node 7 size: 0 MB
+node 7 free: 0 MB
+node 8 cpus:
+node 8 size: 0 MB
+node 8 free: 0 MB
+node distances:
+node     0    1    2    3    4    5    6    7    8 
+   0:   10   80   80   80   80   80   80   80   80 
+   1:   80   10   11   11   11   11   11   11   11 
+   2:   80   11   10   11   11   11   11   11   11 
+   3:   80   11   11   10   11   11   11   11   11 
+   4:   80   11   11   11   10   11   11   11   11 
+   5:   80   11   11   11   11   10   11   11   11 
+   6:   80   11   11   11   11   11   10   11   11 
+   7:   80   11   11   11   11   11   11   10   11 
+   8:   80   11   11   11   11   11   11   11   10 
+
+==== Python / PyTorch (optional) ====
+torch not importable
+
+==== Device attributes via CUDA runtime (optional, needs nvcc) ====
+dev 0: pageableMemoryAccess=1 usesHostPageTables(ATS)=1 concurrentManaged=1 hostNumaId=-1
+
+==== Verdict hints ====
+- GH200 expected: aarch64, 'Addressing Mode: ATS', pageableMemoryAccess=1, usesHostPageTables=1.
+- egm backend needs CU_MEM_LOCATION_TYPE_HOST_NUMA in cuda.h and a valid hostNumaId.
+- numa backend with GPU-side mbind needs HBM visible as a CPU-less NUMA node.
+
+==== extra ====
++ cmake --version
++ head -1
+Traceback (most recent call last):
+  File "/home/c64088/.local/bin/cmake", line 8, in <module>
+    sys.exit(cmake())
+  File "/home/c64088/.local/lib/python3.9/site-packages/cmake/__init__.py", line 63, in cmake
+    _program_exit('cmake', *sys.argv[1:])
+  File "/home/c64088/.local/lib/python3.9/site-packages/cmake/__init__.py", line 50, in _program_exit
+    os.execl(cmake_exe, cmake_exe, *args)
+  File "/usr/lib64/python3.9/os.py", line 542, in execl
+    execv(file, args)
+OSError: [Errno 8] Exec format error
++ gcc --version
++ head -1
+gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-17)
++ ls -d /usr/include/numaif.h /usr/include/numa.h
+/usr/include/numa.h
+/usr/include/numaif.h
++ ldconfig -p
++ grep -E 'libnuma|libcuda\.so'
+	libnuma.so.1 (libc6,AArch64) => /lib64/libnuma.so.1
+	libnuma.so (libc6,AArch64) => /lib64/libnuma.so
+	libcuda.so.1 (libc6,AArch64) => /lib64/libcuda.so.1
+	libcuda.so (libc6,AArch64) => /lib64/libcuda.so
++ cat /proc/sys/kernel/numa_balancing
+0
++ cat /sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_mimc_migration_enable
+cat: /sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_mimc_migration_enable: No such file or directory
++ ls /sys/module/nvidia_uvm/parameters/
++ tr '\n' ' '
+uvm_ats_mode uvm_block_cpu_to_cpu_copy_with_ce uvm_channel_gpfifo_loc uvm_channel_gpput_loc uvm_channel_num_gpfifo_entries uvm_channel_pushbuffer_loc uvm_conf_computing_channel_iv_rotation_limit uvm_cpu_chunk_allocation_sizes uvm_debug_enable_push_acquire_info uvm_debug_enable_push_desc uvm_debug_prints uvm_disable_hmm uvm_disable_sam_migration uvm_downgrade_force_membar_sys uvm_enable_builtin_tests uvm_enable_debug_procfs uvm_enable_va_space_mm uvm_exp_gpu_cache_peermem uvm_exp_gpu_cache_sysmem uvm_fault_force_sysmem uvm_force_conf_computing uvm_global_oversubscription uvm_leak_checker uvm_page_table_location uvm_peer_copy uvm_perf_access_counter_batch_count uvm_perf_access_counter_migration_enable uvm_perf_access_counter_threshold uvm_perf_dynamic_threshold_enable uvm_perf_dynamic_threshold_log_adjustments uvm_perf_dynamic_threshold_max_rate_mib_per_sec uvm_perf_dynamic_threshold_min_rate_mib_per_sec uvm_perf_fault_batch_count uvm_perf_fault_coalesce uvm_perf_fault_max_batches_per_service uvm_perf_fault_max_throttle_per_service uvm_perf_fault_replay_policy uvm_perf_fault_replay_update_put_ratio uvm_perf_lapse_vote_threshold uvm_perf_map_remote_on_eviction uvm_perf_map_remote_on_native_atomics_fault uvm_perf_migrate_cpu_preunmap_block_order uvm_perf_migrate_cpu_preunmap_enable uvm_perf_pma_batch_nonpinned_order uvm_perf_prefetch_enable uvm_perf_prefetch_min_faults uvm_perf_prefetch_threshold uvm_perf_reenable_prefetch_faults_lapse_msec uvm_perf_thrashing_enable uvm_perf_thrashing_epoch uvm_perf_thrashing_lapse_usec uvm_perf_thrashing_max_resets uvm_perf_thrashing_nap uvm_perf_thrashing_pin uvm_perf_thrashing_pin_threshold uvm_perf_thrashing_threshold uvm_release_asserts uvm_release_asserts_dump_stack uvm_release_asserts_set_global_error + echo
+
++ cat /proc/driver/nvidia/params
++ grep -iE 'cdmm|numa'
+EnableNUMA: 1
+CoherentGPUMemoryMode: "numa"
++ ulimit -l
+unlimited
++ nvidia-smi topo -m
+	[4mGPU0	NIC0	NIC1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	NODE	NODE	0-71	0		1
+NIC0	NODE	 X 	PIX				
+NIC1	NODE	PIX	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+NIC Legend:
+
+  NIC0: mlx5_0
+  NIC1: mlx5_1
+
++ echo CUDA_VISIBLE_DEVICES=unset
+CUDA_VISIBLE_DEVICES=unset
++ set +x
+
+==== placement probe ====
+moe_offload/gh200/probe_placement.cu(176): error: identifier "errno" is undefined
+          printf("  mbind gpu-half rc=%ld cpu-half rc=%ld errno=%d (%s)\n", r1, r2, errno, strerror(errno));
+                                                                                    ^
+
+1 error detected in the compilation of "moe_offload/gh200/probe_placement.cu".
+probe build failed
