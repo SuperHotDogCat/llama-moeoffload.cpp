@@ -328,6 +328,32 @@ extern "C" {
         ggml_backend_buffer_type_t buft;
     };
 
+    // routing count of one expert, used to select the experts that stay in device memory
+    // layer is the N of blk.N, expert is the index along the expert dimension
+    struct llama_moe_offload_count {
+        int32_t layer;
+        int32_t expert;
+        double  count;
+    };
+
+    enum llama_moe_offload_policy {
+        LLAMA_MOE_OFFLOAD_POLICY_GLOBAL    = 0, // the hottest (layer, expert) pairs of all layers
+        LLAMA_MOE_OFFLOAD_POLICY_PER_LAYER = 1, // the same number of hottest experts in each layer
+    };
+
+    enum llama_moe_offload_backend {
+        LLAMA_MOE_OFFLOAD_BACKEND_AUTO = 0, // numa if available, else egm
+        LLAMA_MOE_OFFLOAD_BACKEND_EGM  = 1, // CUDA VMM with device and host NUMA chunks
+        LLAMA_MOE_OFFLOAD_BACKEND_NUMA = 2, // mmap + mbind to the GPU or CPU NUMA node, GPU access with ATS
+        LLAMA_MOE_OFFLOAD_BACKEND_UVM  = 3, // managed memory with preferred location advice
+    };
+
+    // which side gets a page that holds parts of a GPU expert and of a CPU expert
+    enum llama_moe_offload_rounding {
+        LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP   = 0, // the GPU side: hot experts are fully in device memory, the budget can be exceeded
+        LLAMA_MOE_OFFLOAD_ROUNDING_GPU_DOWN = 1, // the CPU side: the budget is a hard limit
+    };
+
     struct llama_model_params {
         // NULL-terminated list of devices to use for offloading (if NULL, all available devices are used)
         ggml_backend_dev_t * devices;
@@ -357,6 +383,17 @@ extern "C" {
 
         // override key-value pairs of the model meta data
         const struct llama_model_kv_override * kv_overrides;
+
+        // keep a subset of the MoE experts of each GPU layer in device memory and the others in host memory read directly by the GPU [EXPERIMENTAL]
+        // enabled when moe_offload_counts is not NULL; exactly one of the three budgets must be set (>= 0), the others are -1
+        const struct llama_moe_offload_count * moe_offload_counts;
+        size_t                                 n_moe_offload_counts;
+        int32_t                                moe_offload_gpu_experts;           // total number of (layer, expert) pairs in device memory
+        int32_t                                moe_offload_gpu_experts_per_layer; // number of experts per layer in device memory
+        double                                 moe_offload_gpu_budget_gib;        // device memory for the experts in GiB
+        enum llama_moe_offload_policy          moe_offload_policy;
+        enum llama_moe_offload_backend         moe_offload_backend;
+        enum llama_moe_offload_rounding        moe_offload_rounding;
 
         // Keep the booleans together to avoid misalignment during copy-by-value.
         bool vocab_only;      // only load the vocabulary, no weights

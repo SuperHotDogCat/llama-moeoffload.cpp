@@ -7,6 +7,7 @@
 #include "llama-mmap.h"
 #include "llama-cparams.h"
 #include "llama-model-loader.h"
+#include "llama-moe-offload.h"
 
 #include "llama-kv-cache.h"
 #include "llama-kv-cache-iswa.h"
@@ -2015,6 +2016,16 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     //     across disjoint ranges of a file (see get_mapping_ranges)
     pimpl->ctxs_bufs.reserve(ml.ctx_map.size() * ml.files.size());
 
+    // place the MoE expert tensors first, the allocations below skip them
+    std::map<ggml_context *, std::vector<ggml_backend_buffer_ptr>> moe_offload_bufs;
+    {
+        std::vector<std::pair<ggml_backend_buffer_type_t, ggml_context *>> weight_ctxs;
+        for (auto & [ctx_key, ctx_ptr] : ml.ctx_map) {
+            weight_ctxs.emplace_back(ctx_key.buft, ctx_ptr.get());
+        }
+        moe_offload_bufs = llama_moe_offload_apply(params, weight_ctxs, ml.no_alloc);
+    }
+
     for (auto & [ctx_key, ctx_ptr] : ml.ctx_map) {
         ggml_backend_buffer_type_t buft = ctx_key.buft;
         ggml_context * ctx = ctx_ptr.get();
@@ -2023,6 +2034,9 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
         if (ggml_get_first_tensor(ctx) == nullptr) {
             continue;
         }
+
+        auto placed_it = moe_offload_bufs.find(ctx);
+        const bool has_placed = placed_it != moe_offload_bufs.end();
 
         // check if it is possible to use buffer_from_host_ptr with this buffer type
         ggml_backend_dev_t dev = ggml_backend_buft_get_device(buft);
@@ -2074,11 +2088,16 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
             } else {
                 buf = ggml_backend_alloc_ctx_tensors_from_buft(ctx, buft); // real buffer
             }
-            if (buf == nullptr) {
+            // no buffer is needed when all the tensors of the context are placed
+            bool all_placed = has_placed;
+            for (ggml_tensor * t = ggml_get_first_tensor(ctx); all_placed && t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+                all_placed = t->data != nullptr || t->view_src != nullptr;
+            }
+            if (buf == nullptr && !all_placed) {
                 throw std::runtime_error(format("unable to allocate %s buffer", ggml_backend_buft_name(buft)));
             }
             // lock the buffers that hold the tensors: a multi_buffer has no base, and its parts are pageable memory when pinning fails
-            if (use_mlock && !ml.no_alloc && ggml_backend_buffer_is_host(buf)) {
+            if (buf != nullptr && use_mlock && !ml.no_alloc && ggml_backend_buffer_is_host(buf)) {
                 std::vector<ggml_backend_buffer_t> lock_bufs;
                 for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
                     if (t->buffer != nullptr && std::find(lock_bufs.begin(), lock_bufs.end(), t->buffer) == lock_bufs.end()) {
@@ -2092,7 +2111,15 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
                     mlock_buf->grow_to(ggml_backend_buffer_get_size(lock_buf));
                 }
             }
-            bufs.emplace_back(buf);
+            if (buf != nullptr) {
+                bufs.emplace_back(buf);
+            }
+        }
+
+        if (has_placed) {
+            for (auto & placed_buf : placed_it->second) {
+                bufs.emplace_back(std::move(placed_buf));
+            }
         }
 
         std::vector<ggml_backend_buffer_t> buf_ptrs;
@@ -3678,6 +3705,14 @@ llama_model_params llama_model_default_params() {
         /*.progress_callback           =*/ nullptr,
         /*.progress_callback_user_data =*/ nullptr,
         /*.kv_overrides                =*/ nullptr,
+        /*.moe_offload_counts          =*/ nullptr,
+        /*.n_moe_offload_counts        =*/ 0,
+        /*.moe_offload_gpu_experts     =*/ -1,
+        /*.moe_offload_gpu_experts_per_layer =*/ -1,
+        /*.moe_offload_gpu_budget_gib  =*/ -1.0,
+        /*.moe_offload_policy          =*/ LLAMA_MOE_OFFLOAD_POLICY_GLOBAL,
+        /*.moe_offload_backend         =*/ LLAMA_MOE_OFFLOAD_BACKEND_AUTO,
+        /*.moe_offload_rounding        =*/ LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP,
         /*.vocab_only                  =*/ false,
         /*.check_tensors               =*/ false,
         /*.use_extra_bufts             =*/ true,
