@@ -6,6 +6,7 @@
 #include "llama-arch.h"
 #include "llama-hparams.h"
 #include "llama-mmap.h"
+#include "llama-moe-offload.h"
 
 #include "ggml-cpp.h"
 
@@ -146,10 +147,11 @@ struct llama_model_loader {
         }
     };
 
-    // lazy tensors need dedicated context
+    // lazy tensors and placed expert weights need dedicated contexts
     struct ctx_key {
         ggml_backend_buffer_type_t buft;
         bool lazy;
+        bool placed;
     };
 
     struct ctx_key_comparator {
@@ -157,11 +159,18 @@ struct llama_model_loader {
             if (lhs.lazy != rhs.lazy) {
                 return lhs.lazy < rhs.lazy;
             }
+            if (lhs.placed != rhs.placed) {
+                return lhs.placed < rhs.placed;
+            }
             return strcmp(ggml_backend_buft_name(lhs.buft), ggml_backend_buft_name(rhs.buft)) < 0;
         }
     };
 
     std::map<ctx_key, ggml_context_ptr, ctx_key_comparator> ctx_map;
+
+    // MoE offload: put the expert weights in placed contexts, each tensor later gets its own placed buffer
+    bool place_expert_weights = false;
+    std::vector<llama_moe_placed_tensor> placed_tensors;
 
     // buffer types of the matmul weights, their scales are placed with them
     std::unordered_map<std::string, ggml_backend_buffer_type_t> matmul_weight_bufts;

@@ -1215,9 +1215,13 @@ struct ggml_tensor * llama_model_loader::create_tensor(
         const buft_list_t * buft_list_layer, const LLM_TN_IMPL & tn, const std::initializer_list<int64_t> & ne, int flags) {
     // set below, before buft_for_tensor() runs
     bool is_lazy = false;
+    // set by buft_for_tensor()
+    bool is_expert_weight = false;
+    // set after buft_for_tensor()
+    bool is_placed = false;
 
     auto ctx_for_buft = [&](ggml_backend_buffer_type_t buft) -> ggml_context * {
-        const ctx_key key { buft, is_lazy };
+        const ctx_key key { buft, is_lazy, is_placed };
 
         auto it = ctx_map.find(key);
         if (it == ctx_map.end()) {
@@ -1319,6 +1323,8 @@ struct ggml_tensor * llama_model_loader::create_tensor(
         } else {
             op = info.op;
         }
+
+        is_expert_weight = is_matmul_weight && op == GGML_OP_MUL_MAT_ID;
 
         // sanity checks
         if (info.layer == LLM_TENSOR_LAYER_INPUT || info.layer == LLM_TENSOR_LAYER_OUTPUT) {
@@ -1523,6 +1529,15 @@ struct ggml_tensor * llama_model_loader::create_tensor(
         return nullptr;
     }
 
+    if (place_expert_weights && is_expert_weight) {
+        ggml_backend_dev_t dev = ggml_backend_buft_get_device(buft);
+        if (is_lazy || dev == nullptr || ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_GPU || buft != ggml_backend_dev_buffer_type(dev)) {
+            throw std::runtime_error(format("MoE offload: expert weight %s is in buffer type %s, but MoE offload needs all expert weights in the default buffer of a GPU (check -ngl, -ot, --cpu-moe, -sm)",
+                tn.str().c_str(), ggml_backend_buft_name(buft)));
+        }
+        is_placed = true;
+    }
+
     ggml_context * ctx = ctx_for_buft(buft);
 
     // if duplicated, check if the original tensor was allocated in the same buffer type context and avoid creating a new one
@@ -1537,6 +1552,10 @@ struct ggml_tensor * llama_model_loader::create_tensor(
 
     struct ggml_tensor * tensor = ggml_dup_tensor(ctx, &t_meta);
     ggml_set_name(tensor, ggml_get_name(&t_meta));
+
+    if (is_placed) {
+        placed_tensors.push_back({ tensor, tn.bid, buft });
+    }
 
     if (duplicated) {
         size_data += ggml_nbytes(&t_meta);

@@ -7,6 +7,7 @@
 #include "llama-mmap.h"
 #include "llama-cparams.h"
 #include "llama-model-loader.h"
+#include "llama-moe-offload.h"
 
 #include "llama-kv-cache.h"
 #include "llama-kv-cache-iswa.h"
@@ -1848,6 +1849,11 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
 
     this->ml = &ml; // to be used by create_tensor() and load_arch_tensors()
 
+    ml.place_expert_weights = params.moe_offload.counts != nullptr;
+    if (ml.place_expert_weights && ml.files.empty()) {
+        throw std::runtime_error("MoE offload needs a model loaded from a file");
+    }
+
     if (ml.use_mmap && params.load_mode == LLAMA_LOAD_MODE_AUTO) {
         for (const auto & dev : devices) {
             ggml_backend_dev_props props;
@@ -2006,6 +2012,12 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     ml.init_mappings(true, use_mlock ? &pimpl->mlock_mmaps : nullptr);
     pimpl->mappings.reserve(ml.mappings.size());
 
+    // the placed expert weights get one buffer per tensor, the placement is selected once over all devices
+    std::vector<ggml_backend_buffer_ptr> placed_bufs;
+    if (ml.place_expert_weights && !ml.no_alloc) {
+        placed_bufs = llama_moe_offload_alloc(params.moe_offload, ml.placed_tensors, (int32_t) hparams.n_expert);
+    }
+
     // create the backend buffers
     // note: the buffers are owned by pimpl->ctxs_bufs, this is a raw-pointer view used to load the data
     std::vector<std::pair<ggml_context *, std::vector<ggml_backend_buffer_t>>> ctx_bufs;
@@ -2043,7 +2055,13 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
         // a lazy context is mapped whatever the load mode, but the memory-fit pass maps nothing
         const bool is_lazy_mapped = ctx_key.lazy && !ml.no_alloc;
 
-        if ((ml.use_mmap || is_lazy_mapped) && use_mmap_buffer && buffer_from_host_ptr_supported && is_default_buft) {
+        if (ctx_key.placed && !ml.no_alloc) {
+            for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+                auto it = std::find_if(placed_bufs.begin(), placed_bufs.end(), [t](const ggml_backend_buffer_ptr & b) { return b.get() == t->buffer; });
+                GGML_ASSERT(it != placed_bufs.end());
+                bufs.emplace_back(std::move(*it));
+            }
+        } else if ((ml.use_mmap || is_lazy_mapped) && use_mmap_buffer && buffer_from_host_ptr_supported && is_default_buft) {
             GGML_ASSERT(!ml.no_alloc);
             const size_t max_size = ggml_get_max_tensor_size(ctx);
 
