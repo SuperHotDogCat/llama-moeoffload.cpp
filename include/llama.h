@@ -328,6 +328,45 @@ extern "C" {
         ggml_backend_buffer_type_t buft;
     };
 
+    enum llama_moe_offload_policy {
+        LLAMA_MOE_OFFLOAD_POLICY_GLOBAL    = 0, // hottest (layer, expert) pairs over all layers
+        LLAMA_MOE_OFFLOAD_POLICY_PER_LAYER = 1, // same number of experts in each layer
+    };
+
+    enum llama_moe_offload_backend {
+        LLAMA_MOE_OFFLOAD_BACKEND_AUTO = 0,
+        LLAMA_MOE_OFFLOAD_BACKEND_EGM  = 1,
+        LLAMA_MOE_OFFLOAD_BACKEND_NUMA = 2,
+        LLAMA_MOE_OFFLOAD_BACKEND_UVM  = 3,
+    };
+
+    enum llama_moe_offload_rounding {
+        LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP   = 0,
+        LLAMA_MOE_OFFLOAD_ROUNDING_GPU_DOWN = 1,
+    };
+
+    // keep the most used MoE experts in GPU memory and the others in CPU memory that the GPU reads in place
+    // (CUDA on Linux, for coherent CPU-GPU systems such as GH200)
+    struct llama_moe_offload_params {
+        // routing counts, row-major [n_layers][n_experts]; layer_ids are absolute block indices (N in blk.N)
+        int32_t         n_layers;
+        int32_t         n_experts;
+        const int32_t * layer_ids;
+        const double  * counts;
+
+        // set exactly one of these to a value >= 0 and the others to -1
+        int64_t gpu_experts;           // number of (layer, expert) pairs in GPU memory
+        int32_t gpu_experts_per_layer; // number of experts in GPU memory in each layer (uses the per-layer policy)
+        double  gpu_budget_gib;        // GPU memory for the experts
+
+        enum llama_moe_offload_policy   policy;
+        enum llama_moe_offload_backend  backend;
+        enum llama_moe_offload_rounding rounding;
+
+        const char * placement_out; // if not NULL, write the placement to this JSON file
+        const char * counts_source; // name of the counts file, for messages (can be NULL)
+    };
+
     struct llama_model_params {
         // NULL-terminated list of devices to use for offloading (if NULL, all available devices are used)
         ggml_backend_dev_t * devices;
@@ -357,6 +396,9 @@ extern "C" {
 
         // override key-value pairs of the model meta data
         const struct llama_model_kv_override * kv_overrides;
+
+        // MoE expert offload, NULL to disable
+        const struct llama_moe_offload_params * moe_offload;
 
         // Keep the booleans together to avoid misalignment during copy-by-value.
         bool vocab_only;      // only load the vocabulary, no weights

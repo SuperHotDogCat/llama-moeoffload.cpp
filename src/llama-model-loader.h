@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -125,6 +126,9 @@ struct llama_model_loader {
     std::map<std::string, llama_tensor_weight, weight_name_comparer> weights_map;
     std::unordered_map<std::string, llama_model_kv_override> kv_overrides;
     const llama_model_tensor_buft_override * tensor_buft_overrides;
+
+    // called for MUL_MAT_ID weights after the buffer type is selected, may return another buffer type
+    std::function<ggml_backend_buffer_type_t(llm_tensor tensor, int bid, const ggml_tensor * t_meta, ggml_backend_buffer_type_t buft)> moe_offload_hook;
 
     gguf_context_ptr metadata_ptr;
     struct gguf_context * metadata; // either metadata_ptr.get() or externally set

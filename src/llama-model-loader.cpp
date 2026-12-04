@@ -1430,6 +1430,10 @@ struct ggml_tensor * llama_model_loader::create_tensor(
             buft = ggml_backend_dev_buffer_type(cpu_dev);
         }
 
+        if (moe_offload_hook && is_matmul_weight && op == GGML_OP_MUL_MAT_ID) {
+            buft = moe_offload_hook(tn.tensor, tn.bid, t_meta, buft);
+        }
+
         if (buft != buft_list->front().second) {
             if (n_tensors_moved == 0) {
                 first_tensor_moved_name = t_meta->name;

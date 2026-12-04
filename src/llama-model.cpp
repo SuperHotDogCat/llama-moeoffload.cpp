@@ -7,6 +7,7 @@
 #include "llama-mmap.h"
 #include "llama-cparams.h"
 #include "llama-model-loader.h"
+#include "llama-moe-offload.h"
 
 #include "llama-kv-cache.h"
 #include "llama-kv-cache-iswa.h"
@@ -1463,6 +1464,9 @@ struct llama_model::impl {
     llama_mlocks mlock_bufs;
     llama_mlocks mlock_mmaps;
 
+    // owns the MoE offload buffer types, so it must outlive ctxs_bufs
+    std::unique_ptr<llama_moe_offload> moe_offload;
+
     // contexts where the model tensors metadata is stored as well as the corresponding buffers:
     std::vector<std::pair<ggml_context_ptr, std::vector<ggml_backend_buffer_ptr>>> ctxs_bufs;
 
@@ -1954,6 +1958,14 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
 
     const auto TENSOR_NOT_REQUIRED = llama_model_loader::TENSOR_NOT_REQUIRED;
 
+    if (params.moe_offload) {
+        pimpl->moe_offload = std::make_unique<llama_moe_offload>(*params.moe_offload);
+        llama_moe_offload * moe_offload = pimpl->moe_offload.get();
+        ml.moe_offload_hook = [moe_offload](llm_tensor tensor, int bid, const ggml_tensor * t_meta, ggml_backend_buffer_type_t buft) {
+            return moe_offload->on_tensor(tensor, bid, t_meta, buft);
+        };
+    }
+
     // create tensors for the weights
     {
         // TODO: move to a separate function
@@ -2002,6 +2014,11 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     }
 
     load_prec_policy(ml);
+
+    if (pimpl->moe_offload) {
+        ml.moe_offload_hook = nullptr;
+        pimpl->moe_offload->plan(hparams, !ml.no_alloc);
+    }
 
     ml.init_mappings(true, use_mlock ? &pimpl->mlock_mmaps : nullptr);
     pimpl->mappings.reserve(ml.mappings.size());
@@ -3678,6 +3695,7 @@ llama_model_params llama_model_default_params() {
         /*.progress_callback           =*/ nullptr,
         /*.progress_callback_user_data =*/ nullptr,
         /*.kv_overrides                =*/ nullptr,
+        /*.moe_offload                 =*/ nullptr,
         /*.vocab_only                  =*/ false,
         /*.check_tensors               =*/ false,
         /*.use_extra_bufts             =*/ true,
