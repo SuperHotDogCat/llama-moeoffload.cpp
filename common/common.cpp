@@ -1721,6 +1721,16 @@ struct llama_model_params common_model_params_to_llama(common_params & params) {
         mparams.tensor_buft_overrides = params.tensor_buft_overrides.data();
     }
 
+    if (!params.moe_offload_counts.empty()) {
+        mparams.moe_offload.counts        = params.moe_offload_counts.data();
+        mparams.moe_offload.n_counts      = params.moe_offload_counts.size();
+        mparams.moe_offload.budget_type   = params.moe_offload_budget_type;
+        mparams.moe_offload.budget        = params.moe_offload_budget;
+        mparams.moe_offload.policy        = params.moe_offload_policy;
+        mparams.moe_offload.backend       = params.moe_offload_backend;
+        mparams.moe_offload.numa_rounding = params.moe_offload_rounding;
+    }
+
     mparams.progress_callback           = params.load_progress_callback;
     mparams.progress_callback_user_data = params.load_progress_callback_user_data;
     mparams.no_alloc                    = params.no_alloc;
