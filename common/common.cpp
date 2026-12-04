@@ -8,6 +8,7 @@
 #include "../src/llama-ext.h"
 
 #include "fit.h"
+#include "json.h"
 #include "log.h"
 #include "llama.h"
 #include "sampling.h"
@@ -1690,6 +1691,79 @@ void common_set_adapter_lora(struct llama_context * ctx, std::vector<common_adap
     llama_set_adapters_lora(ctx, loras.data(), loras.size(), scales.data());
 }
 
+void common_moe_offload_load(common_params_moe_offload & params) {
+    const int n_budget = (params.gpu_experts >= 0) + (params.gpu_experts_per_layer >= 0) + (params.gpu_budget_gib >= 0.0);
+    if (params.counts_path.empty()) {
+        if (n_budget > 0) {
+            throw std::invalid_argument("--moe-offload-gpu-* options need --moe-offload-counts");
+        }
+        return;
+    }
+    if (n_budget != 1) {
+        throw std::invalid_argument("--moe-offload-counts needs exactly one of --moe-offload-gpu-experts, --moe-offload-gpu-experts-per-layer, --moe-offload-gpu-budget-gib");
+    }
+
+    std::ifstream file(params.counts_path);
+    if (!file) {
+        throw std::invalid_argument("cannot open MoE offload counts file: " + params.counts_path);
+    }
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+    const auto parse_id = [&](const std::string & key, const char * what) {
+        size_t pos = 0;
+        int id = -1;
+        try {
+            id = std::stoi(key, &pos);
+        } catch (const std::exception &) {
+            pos = 0;
+        }
+        if (pos != key.size() || id < 0) {
+            throw std::invalid_argument(string_format("%s: %s id '%s' is not a non-negative integer", params.counts_path.c_str(), what, key.c_str()));
+        }
+        return id;
+    };
+
+    std::map<int32_t, std::map<int32_t, double>> rows;
+    int32_t max_expert = -1;
+    try {
+        const common_json root = common_json::parse(text);
+        if (!root.is_object() || root.empty()) {
+            throw std::invalid_argument(params.counts_path + ": expected a non-empty JSON object {layer_id: {expert_id: count}}");
+        }
+        for (const auto & [lkey, experts] : root.items()) {
+            const int32_t il = parse_id(lkey, "layer");
+            if (!experts.is_object()) {
+                throw std::invalid_argument(string_format("%s: layer %d: expected an object {expert_id: count}", params.counts_path.c_str(), il));
+            }
+            auto & row = rows[il];
+            for (const auto & [ekey, count] : experts.items()) {
+                const int32_t e = parse_id(ekey, "expert");
+                if (!count.is_number() || !(count.get<double>() >= 0.0)) {
+                    throw std::invalid_argument(string_format("%s: layer %d, expert %d: count must be a non-negative number", params.counts_path.c_str(), il, e));
+                }
+                row[e] = count.get<double>();
+                max_expert = std::max(max_expert, e);
+            }
+        }
+    } catch (const std::invalid_argument &) {
+        throw;
+    } catch (const std::exception & e) {
+        throw std::invalid_argument(params.counts_path + ": invalid JSON: " + e.what());
+    }
+
+    params.n_experts = max_expert + 1;
+    params.layer_ids.clear();
+    params.counts.assign(rows.size() * params.n_experts, 0.0);
+    size_t i = 0;
+    for (const auto & [il, row] : rows) {
+        params.layer_ids.push_back(il);
+        for (const auto & [e, c] : row) {
+            params.counts[i * params.n_experts + e] = c;
+        }
+        i++;
+    }
+}
+
 struct llama_model_params common_model_params_to_llama(common_params & params) {
     auto mparams = llama_model_default_params();
 
@@ -1719,6 +1793,23 @@ struct llama_model_params common_model_params_to_llama(common_params & params) {
     } else {
         GGML_ASSERT(params.tensor_buft_overrides.back().pattern == nullptr && "Tensor buffer overrides not terminated with empty pattern");
         mparams.tensor_buft_overrides = params.tensor_buft_overrides.data();
+    }
+
+    if (!params.moe_offload.counts_path.empty()) {
+        auto & mo = params.moe_offload;
+        mo.lparams.n_layers              = (int32_t) mo.layer_ids.size();
+        mo.lparams.n_experts             = mo.n_experts;
+        mo.lparams.layer_ids             = mo.layer_ids.data();
+        mo.lparams.counts                = mo.counts.data();
+        mo.lparams.gpu_experts           = mo.gpu_experts;
+        mo.lparams.gpu_experts_per_layer = mo.gpu_experts_per_layer;
+        mo.lparams.gpu_budget_gib        = mo.gpu_budget_gib;
+        mo.lparams.policy                = mo.policy;
+        mo.lparams.backend               = mo.backend;
+        mo.lparams.rounding              = mo.rounding;
+        mo.lparams.placement_out         = mo.placement_out.empty() ? nullptr : mo.placement_out.c_str();
+        mo.lparams.counts_source         = mo.counts_path.c_str();
+        mparams.moe_offload = &mo.lparams;
     }
 
     mparams.progress_callback           = params.load_progress_callback;

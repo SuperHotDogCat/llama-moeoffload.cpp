@@ -474,6 +474,29 @@ struct lr_opt {
 
 struct ggml_opt_optimizer_params common_opt_lr_pars(void * userdata);
 
+struct common_params_moe_offload {
+    std::string counts_path;   // routing counts JSON {layer_id: {expert_id: count}}, enables MoE offload
+    std::string placement_out; // write the placement to this JSON file
+
+    int64_t gpu_experts           = -1;
+    int32_t gpu_experts_per_layer = -1;
+    double  gpu_budget_gib        = -1.0;
+
+    llama_moe_offload_policy   policy   = LLAMA_MOE_OFFLOAD_POLICY_GLOBAL;
+    llama_moe_offload_backend  backend  = LLAMA_MOE_OFFLOAD_BACKEND_AUTO;
+    llama_moe_offload_rounding rounding = LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP;
+
+    // read from counts_path by common_moe_offload_load()
+    std::vector<int32_t> layer_ids;
+    std::vector<double>  counts; // [layer][expert]
+    int32_t              n_experts = 0;
+
+    llama_moe_offload_params lparams = {}; // points into the members above
+};
+
+// read and check the routing counts file and the budget options, throws std::invalid_argument
+void common_moe_offload_load(common_params_moe_offload & params);
+
 struct common_params {
     int32_t n_predict             =    -1; // max. number of new tokens to predict, -1 == no limit
     int32_t n_ctx                 =     0; // context size, 0 == context the model was trained with
@@ -619,6 +642,8 @@ struct common_params {
 
     size_t moe_cache_size      = 0;    // GPU cache size in bytes for the MoE experts kept in the CPU, split among the GPUs like the layers
     float  moe_cache_cpu_share = 0.0f; // share of the MoE cache misses computed on the CPU instead of uploaded
+
+    common_params_moe_offload moe_offload; // MoE experts kept in CPU memory and read by the GPU in place
 
     common_conversation_mode conversation_mode = COMMON_CONVERSATION_MODE_AUTO;
 
