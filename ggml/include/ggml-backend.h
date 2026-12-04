@@ -245,6 +245,22 @@ extern "C" {
     };
     typedef struct ggml_backend_feature * (*ggml_backend_get_features_t)(ggml_backend_reg_t reg);
 
+    // Placed buffers: one virtual range in the device buffer type, each byte range backed by device memory or by host memory that the device reads in place (e.g. GH200 over NVLink-C2C)
+    enum ggml_backend_placed_kind {
+        GGML_BACKEND_PLACED_EGM  = 0, // device VMM with pinned host-NUMA chunks, never migrates
+        GGML_BACKEND_PLACED_NUMA = 1, // mmap + mbind to the device memory node or the host node
+    };
+    struct ggml_backend_placed_run {
+        size_t begin;
+        size_t end;
+        bool   on_device;
+    };
+    // Alignment that every run boundary must have, 0 if the kind is not available on the device
+    typedef size_t (*ggml_backend_placed_granularity_t)(ggml_backend_dev_t device, enum ggml_backend_placed_kind kind);
+    // Runs must be sorted, contiguous, aligned to the granularity and start at 0; the buffer size is the end of the last run
+    // Returns a buffer of the default buffer type of the device, or NULL on failure (the reason is logged)
+    typedef ggml_backend_buffer_t (*ggml_backend_placed_buffer_alloc_t)(ggml_backend_dev_t device, enum ggml_backend_placed_kind kind, const struct ggml_backend_placed_run * runs, size_t n_runs);
+
     //
     // Backend registry
     //

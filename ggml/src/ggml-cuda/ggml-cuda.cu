@@ -73,6 +73,7 @@
 #include "ggml-cuda/fill.cuh"
 #include "ggml-cuda/lightning-indexer.cuh"
 #include "ggml-cuda/top-k-mask.cuh"
+#include "ggml-cuda/placed-buffer.cuh"
 #include "ggml.h"
 
 #include <algorithm>
@@ -1026,14 +1027,22 @@ struct ggml_backend_cuda_buffer_context {
     int device;
     void * dev_ptr = nullptr;
     std::string name;
+    std::unique_ptr<ggml_cuda_placed_memory> placed; // owns dev_ptr if set, else dev_ptr is from cudaMalloc
 
     ggml_backend_cuda_buffer_context(int device, void * dev_ptr) :
         device(device), dev_ptr(dev_ptr),
         name(GGML_CUDA_NAME + std::to_string(device)) {
     }
 
+    ggml_backend_cuda_buffer_context(int device, std::unique_ptr<ggml_cuda_placed_memory> placed) :
+        device(device), dev_ptr(placed->base),
+        name(GGML_CUDA_NAME + std::to_string(device)), placed(std::move(placed)) {
+    }
+
     ~ggml_backend_cuda_buffer_context() {
-        CUDA_CHECK(cudaFree(dev_ptr));
+        if (!placed) {
+            CUDA_CHECK(cudaFree(dev_ptr));
+        }
     }
 };
 
@@ -4854,8 +4863,30 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t 
     GGML_UNUSED(reg);
 }
 
+static size_t ggml_backend_cuda_placed_granularity(ggml_backend_dev_t dev, ggml_backend_placed_kind kind) {
+    ggml_backend_cuda_device_context * ctx = (ggml_backend_cuda_device_context *) dev->context;
+    return ggml_cuda_placed_granularity(ctx->device, kind);
+}
+
+static ggml_backend_buffer_t ggml_backend_cuda_placed_buffer_alloc(ggml_backend_dev_t dev, ggml_backend_placed_kind kind, const ggml_backend_placed_run * runs, size_t n_runs) {
+    ggml_backend_cuda_device_context * ctx = (ggml_backend_cuda_device_context *) dev->context;
+    std::unique_ptr<ggml_cuda_placed_memory> mem = ggml_cuda_placed_alloc(ctx->device, kind, runs, n_runs);
+    if (!mem) {
+        return nullptr;
+    }
+    const size_t size = mem->size;
+    ggml_backend_cuda_buffer_context * buf_ctx = new ggml_backend_cuda_buffer_context(ctx->device, std::move(mem));
+    return ggml_backend_buffer_init(ggml_backend_cuda_buffer_type(ctx->device), ggml_backend_cuda_buffer_interface, buf_ctx, size);
+}
+
 static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {
     GGML_UNUSED(reg);
+    if (strcmp(name, "ggml_backend_placed_granularity") == 0) {
+        return (void *)ggml_backend_cuda_placed_granularity;
+    }
+    if (strcmp(name, "ggml_backend_placed_buffer_alloc") == 0) {
+        return (void *)ggml_backend_cuda_placed_buffer_alloc;
+    }
     if (strcmp(name, "ggml_backend_comm_init") == 0) {
         return (void *)ggml_backend_cuda_comm_init;
     }
