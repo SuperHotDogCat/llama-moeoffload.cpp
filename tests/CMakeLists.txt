@@ -384,6 +384,13 @@ else()
     llama_build_and_test(test-llama-mmap.cpp LABEL behavior)
 endif()
 
+if (BUILD_SHARED_LIBS)
+    llama_build_and_test(test-moe-offload.cpp ${PROJECT_SOURCE_DIR}/src/llama-moe-offload.cpp LABEL behavior)
+    target_compile_definitions(test-moe-offload PRIVATE LLAMA_BUILD)
+else()
+    llama_build_and_test(test-moe-offload.cpp LABEL behavior)
+endif()
+
 llama_build_and_test(test-tiled-mulmat.cpp  LABEL "main behavior backend"  LINK ggml)
 llama_build_and_test(test-model-load-cancel.cpp LABEL "model behavior")
 llama_build_and_test(test-autorelease.cpp       LABEL "model behavior")

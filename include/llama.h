@@ -328,6 +328,41 @@ extern "C" {
         ggml_backend_buffer_type_t buft;
     };
 
+    enum llama_moe_offload_budget {
+        LLAMA_MOE_OFFLOAD_BUDGET_NONE              = 0,
+        LLAMA_MOE_OFFLOAD_BUDGET_EXPERTS           = 1, // (layer, expert) pairs in device memory, per device
+        LLAMA_MOE_OFFLOAD_BUDGET_EXPERTS_PER_LAYER = 2, // experts in device memory in each layer
+        LLAMA_MOE_OFFLOAD_BUDGET_BYTES             = 3, // bytes of experts in device memory, per device
+    };
+
+    enum llama_moe_offload_policy {
+        LLAMA_MOE_OFFLOAD_POLICY_GLOBAL    = 0, // most used (layer, expert) pairs over all layers of a device
+        LLAMA_MOE_OFFLOAD_POLICY_PER_LAYER = 1, // same number of most used experts in each layer
+    };
+
+    enum llama_moe_offload_rounding {
+        LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP   = 0, // a granule shared by a device and a host expert goes to the device
+        LLAMA_MOE_OFFLOAD_ROUNDING_GPU_DOWN = 1, // a granule shared by a device and a host expert goes to the host
+    };
+
+    // routing count of one expert: layer is the block index (blk.N), expert is the expert index in the layer
+    struct llama_moe_offload_count {
+        int32_t layer;
+        int32_t expert;
+        double  count;
+    };
+
+    // keep the most used experts of each MoE layer in device memory and the others in host memory that the device reads in place [EXPERIMENTAL]
+    struct llama_moe_offload_params {
+        const struct llama_moe_offload_count * counts; // experts without a count have count 0
+        size_t                                 n_counts;
+        enum llama_moe_offload_budget          budget_type;
+        int64_t                                budget;
+        enum llama_moe_offload_policy          policy;
+        enum ggml_backend_placed_kind          backend;
+        enum llama_moe_offload_rounding        rounding;
+    };
+
     struct llama_model_params {
         // NULL-terminated list of devices to use for offloading (if NULL, all available devices are used)
         ggml_backend_dev_t * devices;
@@ -357,6 +392,9 @@ extern "C" {
 
         // override key-value pairs of the model meta data
         const struct llama_model_kv_override * kv_overrides;
+
+        // expert placement between device and host memory, NULL = disabled [EXPERIMENTAL]
+        const struct llama_moe_offload_params * moe_offload;
 
         // Keep the booleans together to avoid misalignment during copy-by-value.
         bool vocab_only;      // only load the vocabulary, no weights
