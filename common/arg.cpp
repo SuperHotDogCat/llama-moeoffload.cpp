@@ -51,6 +51,46 @@ static std::string read_file(const std::string & fname) {
     return content;
 }
 
+// JSON {layer: {expert: count}} with integer keys and non-negative numbers; the model checks the ids when it loads
+static std::vector<llama_moe_offload_count> parse_moe_offload_counts(const std::string & fname) {
+    const auto to_id = [&](const std::string & key, const char * what) {
+        size_t pos = 0;
+        long v = -1;
+        try {
+            v = std::stol(key, &pos);
+        } catch (const std::exception &) {
+            pos = 0;
+        }
+        if (pos != key.size() || v < 0 || v > INT32_MAX) {
+            throw std::invalid_argument(string_format("%s: %s id '%s' is not a non-negative integer", fname.c_str(), what, key.c_str()));
+        }
+        return (int32_t) v;
+    };
+
+    const json root = json::parse(read_file(fname));
+    if (!root.is_object()) {
+        throw std::invalid_argument(fname + ": expected a JSON object {layer: {expert: count}}");
+    }
+    std::vector<llama_moe_offload_count> res;
+    for (const auto & [lk, experts] : root.items()) {
+        const int32_t layer = to_id(lk, "layer");
+        if (!experts.is_object()) {
+            throw std::invalid_argument(string_format("%s: layer %d: expected an object {expert: count}", fname.c_str(), layer));
+        }
+        for (const auto & [ek, c] : experts.items()) {
+            const int32_t expert = to_id(ek, "expert");
+            if (!c.is_number()) {
+                throw std::invalid_argument(string_format("%s: layer %d, expert %d: count is not a number", fname.c_str(), layer, expert));
+            }
+            res.push_back({ layer, expert, c.get<double>() });
+        }
+    }
+    if (res.empty()) {
+        throw std::invalid_argument(fname + ": no routing counts");
+    }
+    return res;
+}
+
 static const std::vector<common_arg> & get_common_arg_defs() {
     static const std::vector<common_arg> options = [] {
         common_params params;
@@ -966,6 +1006,10 @@ static bool common_params_parse_ex(int argc, char ** argv, common_params_context
     if ((!params.server_tools.empty() || mcp_enabled || params.ui_mcp_proxy) && !params.cors_origins_explicit) {
         LOG_WRN("server tools, MCP servers or MCP proxy are enabled, using localhost as default CORS origin (change via --cors-origins)\n");
         params.cors_origins = "localhost";
+    }
+
+    if (params.moe_offload_counts.empty() != (params.moe_offload.budget_type == LLAMA_MOE_OFFLOAD_BUDGET_NONE)) {
+        throw std::invalid_argument("--moe-offload-counts needs one of --moe-offload-gpu-experts, --moe-offload-gpu-experts-per-layer, --moe-offload-gpu-budget-gib, and these need --moe-offload-counts\n");
     }
 
     // pad tensor_buft_overrides for llama_params_fit:
@@ -2781,6 +2825,101 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
             params.moe_cache_cpu_share = share;
         }
     ).set_env("LLAMA_ARG_MOE_CACHE_CPU_SHARE"));
+    add_opt(common_arg(
+        {"--moe-offload-counts"}, "FILE",
+        "MoE offload: keep the most used experts in GPU memory and the others in host memory that the GPU reads in place (e.g. GH200), "
+        "from the routing counts in FILE: JSON {layer: {expert: count}}, layer = block index N of blk.N, expert = index in the layer, missing = 0. "
+        "needs one of --moe-offload-gpu-experts, --moe-offload-gpu-experts-per-layer, --moe-offload-gpu-budget-gib (default: disabled)",
+        [](common_params & params, const std::string & value) {
+            params.moe_offload_counts = parse_moe_offload_counts(value);
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_COUNTS"));
+    add_opt(common_arg(
+        {"--moe-offload-gpu-experts"}, "N",
+        "MoE offload: number of (layer, expert) pairs in GPU memory, per GPU",
+        [](common_params & params, int value) {
+            if (value < 0) {
+                throw std::invalid_argument("invalid value");
+            }
+            if (params.moe_offload.budget_type != LLAMA_MOE_OFFLOAD_BUDGET_NONE) {
+                throw std::invalid_argument("only one of --moe-offload-gpu-experts, --moe-offload-gpu-experts-per-layer, --moe-offload-gpu-budget-gib");
+            }
+            params.moe_offload.budget_type = LLAMA_MOE_OFFLOAD_BUDGET_EXPERTS;
+            params.moe_offload.budget      = value;
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_GPU_EXPERTS"));
+    add_opt(common_arg(
+        {"--moe-offload-gpu-experts-per-layer"}, "K",
+        "MoE offload: number of experts in GPU memory in each layer (implies --moe-offload-policy per-layer)",
+        [](common_params & params, int value) {
+            if (value < 0) {
+                throw std::invalid_argument("invalid value");
+            }
+            if (params.moe_offload.budget_type != LLAMA_MOE_OFFLOAD_BUDGET_NONE) {
+                throw std::invalid_argument("only one of --moe-offload-gpu-experts, --moe-offload-gpu-experts-per-layer, --moe-offload-gpu-budget-gib");
+            }
+            params.moe_offload.budget_type = LLAMA_MOE_OFFLOAD_BUDGET_EXPERTS_PER_LAYER;
+            params.moe_offload.budget      = value;
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_GPU_EXPERTS_PER_LAYER"));
+    add_opt(common_arg(
+        {"--moe-offload-gpu-budget-gib"}, "X",
+        "MoE offload: GiB of experts in GPU memory, per GPU",
+        [](common_params & params, const std::string & value) {
+            const double gib = std::stod(value);
+            if (!(gib >= 0.0)) {
+                throw std::invalid_argument("invalid value");
+            }
+            if (params.moe_offload.budget_type != LLAMA_MOE_OFFLOAD_BUDGET_NONE) {
+                throw std::invalid_argument("only one of --moe-offload-gpu-experts, --moe-offload-gpu-experts-per-layer, --moe-offload-gpu-budget-gib");
+            }
+            params.moe_offload.budget_type = LLAMA_MOE_OFFLOAD_BUDGET_BYTES;
+            params.moe_offload.budget      = (int64_t) (gib * 1024.0 * 1024.0 * 1024.0);
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_GPU_BUDGET_GIB"));
+    add_opt(common_arg(
+        {"--moe-offload-policy"}, "{global,per-layer}",
+        "MoE offload: global = most used (layer, expert) pairs over all layers, per-layer = same number of most used experts in each layer (default: global)",
+        [](common_params & params, const std::string & value) {
+            if (value == "global") {
+                params.moe_offload.policy = LLAMA_MOE_OFFLOAD_POLICY_GLOBAL;
+            } else if (value == "per-layer") {
+                params.moe_offload.policy = LLAMA_MOE_OFFLOAD_POLICY_PER_LAYER;
+            } else {
+                throw std::invalid_argument("invalid value");
+            }
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_POLICY"));
+    add_opt(common_arg(
+        {"--moe-offload-backend"}, "{auto,numa,egm}",
+        "MoE offload: memory mechanism, numa = mmap + mbind (driver NUMA mode, page granularity), egm = CUDA VMM host NUMA memory (2 MiB granularity), "
+        "auto = numa if available, else egm (default: auto)",
+        [](common_params & params, const std::string & value) {
+            if (value == "auto") {
+                params.moe_offload.backend = GGML_BACKEND_PLACED_AUTO;
+            } else if (value == "numa") {
+                params.moe_offload.backend = GGML_BACKEND_PLACED_NUMA;
+            } else if (value == "egm") {
+                params.moe_offload.backend = GGML_BACKEND_PLACED_EGM;
+            } else {
+                throw std::invalid_argument("invalid value");
+            }
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_BACKEND"));
+    add_opt(common_arg(
+        {"--moe-offload-rounding"}, "{gpu-up,gpu-down}",
+        "MoE offload: owner of a page (numa) or chunk (egm) shared by a GPU and a host expert, "
+        "gpu-up = GPU (GPU experts fully in GPU memory, may exceed the budget by one granule per boundary), gpu-down = host (budget is a hard limit) (default: gpu-up)",
+        [](common_params & params, const std::string & value) {
+            if (value == "gpu-up") {
+                params.moe_offload.rounding = LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP;
+            } else if (value == "gpu-down") {
+                params.moe_offload.rounding = LLAMA_MOE_OFFLOAD_ROUNDING_GPU_DOWN;
+            } else {
+                throw std::invalid_argument("invalid value");
+            }
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_ROUNDING"));
     add_opt(common_arg(
         {"-ncffn", "--n-cpu-ffn"}, "N",
         "keep the dense FFN weights of the first N layers in the CPU\n"

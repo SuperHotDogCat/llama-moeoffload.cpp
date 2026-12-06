@@ -620,6 +620,18 @@ struct common_params {
     size_t moe_cache_size      = 0;     // GPU cache size in bytes for the MoE experts kept in the CPU, split among the GPUs like the layers
     float  moe_cache_cpu_share = 0.0f;  // share of the MoE cache misses computed on the CPU instead of uploaded
 
+    // MoE offload: most used experts in device memory, the others in host memory read in place (see --moe-offload-*)
+    std::vector<llama_moe_offload_count> moe_offload_counts; // empty = disabled
+    llama_moe_offload_params moe_offload = {
+        /*.counts      =*/ nullptr, // set from moe_offload_counts by common_model_params_to_llama
+        /*.n_counts    =*/ 0,
+        /*.budget_type =*/ LLAMA_MOE_OFFLOAD_BUDGET_NONE,
+        /*.budget      =*/ 0,
+        /*.policy      =*/ LLAMA_MOE_OFFLOAD_POLICY_GLOBAL,
+        /*.backend     =*/ GGML_BACKEND_PLACED_AUTO,
+        /*.rounding    =*/ LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP,
+    };
+
     common_conversation_mode conversation_mode = COMMON_CONVERSATION_MODE_AUTO;
 
     // multimodal models (see tools/mtmd)
