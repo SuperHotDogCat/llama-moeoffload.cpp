@@ -7,6 +7,7 @@
 #include "llama-mmap.h"
 #include "llama-cparams.h"
 #include "llama-model-loader.h"
+#include "llama-moe-offload.h"
 
 #include "llama-kv-cache.h"
 #include "llama-kv-cache-iswa.h"
@@ -33,7 +34,10 @@
 #include <cstring>
 #include <cmath>
 #include <functional>
+#include <cinttypes>
 #include <map>
+#include <set>
+#include <unordered_map>
 #include <numeric>
 #include <regex>
 #include <sstream>
@@ -1484,6 +1488,20 @@ struct llama_model::impl {
     llama_mlocks mlock_bufs;
     llama_mlocks mlock_mmaps;
 
+    // MoE offload: placed buffer type of each device, declared before ctxs_bufs so that it is freed after its buffers
+    struct placed_buft_deleter {
+        ggml_backend_placed_buffer_type_free_t free_fn;
+        void operator()(ggml_backend_buffer_type_t buft) const { free_fn(buft); }
+    };
+    struct placed_dev {
+        std::unique_ptr<ggml_backend_buffer_type, placed_buft_deleter> buft;
+        ggml_backend_placed_buffer_type_set_ranges_t set_ranges;
+        buft_list_t buft_list; // the placed buffer type, then the device buffer types
+    };
+    std::map<ggml_backend_dev_t, placed_dev> placed;
+    std::vector<std::pair<ggml_tensor *, int32_t>> moe_offload_tensors;  // expert weights and their layer
+    std::map<ggml_backend_buffer_type_t, size_t>   moe_offload_host_bytes; // host part of each placed buffer type
+
     // contexts where the model tensors metadata is stored as well as the corresponding buffers:
     std::vector<std::pair<ggml_context_ptr, std::vector<ggml_backend_buffer_ptr>>> ctxs_bufs;
 
@@ -1908,6 +1926,10 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
         pimpl->gpu_buft_list.emplace(dev.dev, std::move(buft_list));
     }
 
+    if (params.moe_offload) {
+        load_moe_offload_bufts();
+    }
+
     ggml_backend_dev_t cpu_dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
     if (cpu_dev == nullptr) {
         throw std::runtime_error(format("%s: no CPU backend found", __func__));
@@ -2008,6 +2030,10 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     }
 
     ml.done_getting_tensors();
+
+    if (params.moe_offload) {
+        load_moe_offload_placement(ml);
+    }
 
     if (per_layer_tok_embd && ml.lazy.has(per_layer_tok_embd)) {
         LLAMA_LOG_INFO("%s: enabling prefetch for '%s'\n", __func__, per_layer_tok_embd->name);
@@ -2530,15 +2556,216 @@ void llama_model_base::load_tensors_hadamard() {
             __func__, hdmd.rot.size() + hdmd.inv.size(), hdmd.inv.size(), rotations.size(), sign_tensors.size());
 }
 
+// create the placed buffer type of each GPU device that supports it
+// a device without one is an error only when it gets MoE layers, see create_tensor
+void llama_model_base::load_moe_offload_bufts() {
+    const auto & mo = *params.moe_offload;
+
+    if (params.split_mode == LLAMA_SPLIT_MODE_ROW || params.split_mode == LLAMA_SPLIT_MODE_TENSOR) {
+        throw std::runtime_error("MoE offload supports split mode none and layer only");
+    }
+
+    for (const auto & dev : devices) {
+        if (ggml_backend_dev_type(dev.dev) != GGML_BACKEND_DEVICE_TYPE_GPU) {
+            continue;
+        }
+        ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev.dev);
+        auto fn_new  = (ggml_backend_placed_buffer_type_new_t)        ggml_backend_reg_get_proc_address(reg, "ggml_backend_placed_buffer_type_new");
+        auto fn_free = (ggml_backend_placed_buffer_type_free_t)       ggml_backend_reg_get_proc_address(reg, "ggml_backend_placed_buffer_type_free");
+        auto fn_set  = (ggml_backend_placed_buffer_type_set_ranges_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_placed_buffer_type_set_ranges");
+        if (!fn_new || !fn_free || !fn_set) {
+            LLAMA_LOG_WARN("%s: device %s has no placed buffer type\n", __func__, ggml_backend_dev_name(dev.dev));
+            continue;
+        }
+        ggml_backend_buffer_type_t buft = fn_new(dev.dev, mo.backend);
+        if (!buft) {
+            LLAMA_LOG_WARN("%s: device %s: no placed buffer type of the requested kind\n", __func__, ggml_backend_dev_name(dev.dev));
+            continue;
+        }
+        auto & pd = pimpl->placed[dev.dev];
+        pd.buft = { buft, { fn_free } };
+        pd.set_ranges = fn_set;
+        pd.buft_list.emplace_back(dev.dev, buft);
+        const auto & dev_list = pimpl->gpu_buft_list.at(dev.dev);
+        pd.buft_list.insert(pd.buft_list.end(), dev_list.begin(), dev_list.end());
+    }
+}
+
+// select the experts kept in device memory from the routing counts and set the byte ranges of each placed expert tensor
+// runs after the tensors are created and before they are allocated
+void llama_model_base::load_moe_offload_placement(llama_model_loader & ml) {
+    const auto & mo = *params.moe_offload;
+    const int64_t n_expert = hparams.n_expert;
+
+    // placed buffer type of each tensor that ended in one (a tensor override may have sent it elsewhere)
+    std::unordered_map<const ggml_tensor *, ggml_backend_buffer_type_t> tensor_buft;
+    std::map<ggml_backend_buffer_type_t, std::pair<ggml_backend_dev_t, const llama_model::impl::placed_dev *>> placed_by_buft;
+    for (const auto & [dev, pd] : pimpl->placed) {
+        placed_by_buft[pd.buft.get()] = { dev, &pd };
+    }
+    for (const auto & [key, ctx] : ml.ctx_map) {
+        if (placed_by_buft.count(key.buft) == 0) {
+            continue;
+        }
+        for (ggml_tensor * t = ggml_get_first_tensor(ctx.get()); t != nullptr; t = ggml_get_next_tensor(ctx.get(), t)) {
+            tensor_buft[t] = key.buft;
+        }
+    }
+
+    std::vector<int32_t> moe_layers;
+    for (const auto & [t, il] : pimpl->moe_offload_tensors) {
+        if (t->ne[2] != n_expert) {
+            throw std::runtime_error(format("MoE offload: tensor %s has %" PRId64 " experts, the model has %" PRId64, t->name, t->ne[2], n_expert));
+        }
+        moe_layers.push_back(il);
+    }
+    std::sort(moe_layers.begin(), moe_layers.end());
+    moe_layers.erase(std::unique(moe_layers.begin(), moe_layers.end()), moe_layers.end());
+
+    const llama_moe_offload_counts counts = llama_moe_offload_parse_counts(mo.counts, mo.n_counts, moe_layers, n_expert);
+
+    // placed layers, with one expert's bytes over the placed expert tensors of the layer
+    std::map<int32_t, llama_moe_offload_layer> layers;
+    std::map<int32_t, ggml_backend_dev_t> layer_dev;
+    std::set<int32_t> unplaced;
+    for (const auto & [t, il] : pimpl->moe_offload_tensors) {
+        const auto it = tensor_buft.find(t);
+        if (it == tensor_buft.end()) {
+            unplaced.insert(il);
+            continue;
+        }
+        ggml_backend_dev_t dev = placed_by_buft.at(it->second).first;
+        const int32_t dev_idx = (int32_t) (std::find_if(devices.begin(), devices.end(), [&](const llama_device & d) { return d.dev == dev; }) - devices.begin());
+        auto & l = layers.emplace(il, llama_moe_offload_layer { il, dev_idx, 0 }).first->second;
+        GGML_ASSERT(l.dev == dev_idx);
+        l.expert_size += t->nb[2];
+        layer_dev[il] = dev;
+    }
+    for (int32_t il : unplaced) {
+        LLAMA_LOG_WARN("%s: blk.%d: %s experts are not in device memory (CPU layer or tensor override), the placement ignores them\n",
+            __func__, il, layers.count(il) ? "some" : "the");
+    }
+
+    std::vector<llama_moe_offload_layer> layer_list;
+    for (const auto & [il, l] : layers) {
+        layer_list.push_back(l);
+    }
+    const llama_moe_offload_placement placement = llama_moe_offload_select(counts, layer_list, mo);
+
+    // byte ranges of each placed tensor
+    struct dev_stats {
+        size_t n_tensors = 0, n_aligned = 0, n_boundaries = 0, n_rounded = 0;
+        int64_t deviation = 0;
+    };
+    std::map<ggml_backend_buffer_type_t, dev_stats> stats;
+    std::map<int32_t, std::pair<size_t, size_t>> layer_bytes; // device, host
+    for (const auto & [t, il] : pimpl->moe_offload_tensors) {
+        const auto it = tensor_buft.find(t);
+        if (it == tensor_buft.end()) {
+            continue;
+        }
+        ggml_backend_buffer_type_t buft = it->second;
+        const auto & on_device = placement.at(il);
+        const size_t slab  = t->nb[2];
+        const size_t gran  = ggml_backend_buft_get_alignment(buft);
+        const size_t alloc = ggml_backend_buft_get_alloc_size(buft, t);
+        const auto ranges = llama_moe_offload_ranges(on_device, slab, alloc, gran, mo.rounding);
+        placed_by_buft.at(buft).second->set_ranges(buft, t, ranges.data(), ranges.size());
+
+        const size_t n_dev     = std::count(on_device.begin(), on_device.end(), true);
+        const size_t requested = n_dev * slab;
+        const size_t effective = llama_moe_offload_device_bytes(ranges, n_expert * slab);
+        const size_t total     = (alloc + gran - 1) / gran * gran;
+        const size_t host      = total - llama_moe_offload_device_bytes(ranges, total);
+        size_t n_boundaries = 0, n_rounded = 0;
+        for (int64_t e = 1; e < n_expert; e++) {
+            if (on_device[e] != on_device[e - 1]) {
+                n_boundaries++;
+                n_rounded += (e * slab) % gran != 0;
+            }
+        }
+
+        auto & st = stats[buft];
+        st.n_tensors++;
+        st.n_aligned    += slab % gran == 0;
+        st.n_boundaries += n_boundaries;
+        st.n_rounded    += n_rounded;
+        st.deviation    += (int64_t) effective - (int64_t) requested;
+        pimpl->moe_offload_host_bytes[buft] += host;
+        layer_bytes[il].first  += total - host;
+        layer_bytes[il].second += host;
+
+        LLAMA_LOG_DEBUG("%s: %s: %s, slab %zu bytes (%s granularity %zu), %zu ranges, %zu/%zu boundaries rounded, device bytes %+" PRId64 " vs requested\n",
+            __func__, t->name, ggml_backend_buft_name(buft), slab, slab % gran == 0 ? "multiple of" : "not a multiple of", gran,
+            ranges.size(), n_rounded, n_boundaries, (int64_t) effective - (int64_t) requested);
+    }
+
+    const double GiB = 1024.0 * 1024.0 * 1024.0;
+    const char * rounding = mo.rounding == LLAMA_MOE_OFFLOAD_ROUNDING_GPU_UP ? "gpu-up" : "gpu-down";
+    for (const auto & [buft, st] : stats) {
+        LLAMA_LOG_INFO("%s: %s: %zu expert tensors, %zu with an expert size that is a multiple of the granularity %zu; rounding %s: %zu of %zu boundaries rounded, device bytes %+.3f GiB vs requested\n",
+            __func__, ggml_backend_buft_name(buft), st.n_tensors, st.n_aligned, ggml_backend_buft_get_alignment(buft),
+            rounding, st.n_rounded, st.n_boundaries, st.deviation / GiB);
+    }
+
+    // effective placement per layer, in a format that moe_offload/compare_placement.py reads
+    double hits_all = 0.0, counts_all = 0.0;
+    size_t n_dev_all = 0, n_all = 0;
+    for (const auto & [il, on_device] : placement) {
+        const auto & c = counts.at(il);
+        double hits = 0.0, sum = 0.0;
+        std::string ids;
+        size_t n_dev = 0;
+        for (int64_t e = 0; e < n_expert; e++) {
+            sum += c[e];
+            if (on_device[e]) {
+                hits += c[e];
+                n_dev++;
+                ids += (ids.empty() ? "" : ",") + std::to_string(e);
+            }
+        }
+        hits_all += hits;
+        counts_all += sum;
+        n_dev_all += n_dev;
+        n_all += n_expert;
+        LLAMA_LOG_INFO("%s: moe_offload blk.%d dev=%s gpu=%zu cpu=%zu gpu_gib=%.3f cpu_gib=%.3f hit=%.6f gpu_ids=[%s]\n",
+            __func__, il, ggml_backend_dev_name(layer_dev.at(il)), n_dev, (size_t) n_expert - n_dev,
+            layer_bytes[il].first / GiB, layer_bytes[il].second / GiB, sum > 0.0 ? hits / sum : 0.0, ids.c_str());
+    }
+    LLAMA_LOG_INFO("%s: MoE offload: %zu of %zu experts in device memory over %zu layers, weighted device hit rate %.4f\n",
+        __func__, n_dev_all, n_all, placement.size(), counts_all > 0.0 ? hits_all / counts_all : 0.0);
+}
+
 ggml_tensor * llama_model_base::create_tensor(llama_model_loader & ml, const LLM_TN_IMPL & tn, const std::initializer_list<int64_t> & ne, int flags) {
     const buft_list_t * buft_list_layer = nullptr;
     if (tn.bid != -1) {
         // blocks that are not model layers (e.g. the blocks of a head) go with the output
         buft_list_layer = (size_t) tn.bid < pimpl->dev_layer.size() ? pimpl->dev_layer.at(tn.bid).buft_list : pimpl->dev_output.buft_list;
     }
+
+    // MoE offload: the routed experts of the layers on a GPU go to the placed buffer type of the device, unless a tensor override says otherwise
+    const bool is_moe_offload_weight = params.moe_offload && (size_t) tn.bid < pimpl->dev_layer.size() &&
+        tn.suffix != nullptr && strcmp(tn.suffix, "weight") == 0 &&
+        (tn.tensor == LLM_TENSOR_FFN_GATE_EXPS || tn.tensor == LLM_TENSOR_FFN_UP_EXPS ||
+         tn.tensor == LLM_TENSOR_FFN_DOWN_EXPS || tn.tensor == LLM_TENSOR_FFN_GATE_UP_EXPS);
+    if (is_moe_offload_weight) {
+        ggml_backend_dev_t dev = pimpl->dev_layer.at(tn.bid).dev;
+        if (ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_CPU) {
+            const auto it = pimpl->placed.find(dev);
+            if (it == pimpl->placed.end()) {
+                throw std::runtime_error(format("MoE offload: layer %d is assigned to device %s, which has no placed buffer type (see the log above)",
+                    tn.bid, ggml_backend_dev_name(dev)));
+            }
+            buft_list_layer = &it->second.buft_list;
+        }
+    }
     ggml_tensor * t = ml.create_tensor(
         hparams, &pimpl->cpu_buft_list, pimpl->dev_input.buft_list, pimpl->dev_output.buft_list, buft_list_layer,
         tn, ne, flags);
+
+    if (is_moe_offload_weight && t != nullptr) {
+        pimpl->moe_offload_tensors.emplace_back(t, tn.bid);
+    }
 
     if (tn.suffix == nullptr || strcmp(tn.suffix, "weight") != 0 || (flags & llama_model_loader::TENSOR_NO_SCALE)) {
         return t;
@@ -2656,6 +2883,18 @@ std::map<ggml_backend_buffer_type_t, size_t> llama_model::memory_breakdown() con
                 ret[ggml_backend_buffer_get_type(buf.get())] += ggml_backend_buffer_get_size(buf.get());
             }
         }
+    }
+    // the host part of the placed buffers is system memory
+    for (const auto & [buft, host_bytes] : pimpl->moe_offload_host_bytes) {
+        auto it = ret.find(buft);
+        if (it == ret.end()) {
+            continue;
+        }
+        const size_t moved = std::min(it->second, host_bytes);
+        it->second -= moved;
+        ggml_backend_dev_t cpu_dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
+        GGML_ASSERT(cpu_dev != nullptr);
+        ret[ggml_backend_dev_buffer_type(cpu_dev)] += moved;
     }
     return ret;
 }

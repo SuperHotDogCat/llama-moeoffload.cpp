@@ -1156,6 +1156,10 @@ struct llama_model_base : public llama_model {
     bool load_tensors(llama_model_loader & ml) override;
     void load_prec_policy(llama_model_loader & ml);
 
+    // MoE offload (params.moe_offload): placed buffer types per device, and the placement of the expert tensors in them
+    void load_moe_offload_bufts();
+    void load_moe_offload_placement(llama_model_loader & ml);
+
     // model must define these
     void load_arch_hparams(llama_model_loader & ml) override = 0;
     void load_arch_tensors(llama_model_loader & ml) override = 0;
