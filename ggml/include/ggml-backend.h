@@ -245,6 +245,27 @@ extern "C" {
     };
     typedef struct ggml_backend_feature * (*ggml_backend_get_features_t)(ggml_backend_reg_t reg);
 
+    // Placed buffer type: a device buffer type where each byte range of a tensor is in device memory or in host memory
+    // that the device reads in place (e.g. over a coherent link), without copies
+    enum ggml_backend_placed_kind {
+        GGML_BACKEND_PLACED_AUTO = 0, // the first kind below that the device supports
+        GGML_BACKEND_PLACED_NUMA = 1, // mmap + mbind to the device or host NUMA node, read via ATS; granularity = page size
+        GGML_BACKEND_PLACED_EGM  = 2, // CUDA VMM chunks in device or host NUMA memory; granularity = VMM granularity
+    };
+    struct ggml_backend_placed_range {
+        size_t offset; // from tensor->data
+        size_t size;
+        bool   on_device;
+    };
+    // returns NULL and logs the reason if the device does not support the kind
+    // the alignment of the buffer type is the placement granularity; the caller frees it after all its buffers
+    typedef ggml_backend_buffer_type_t (*ggml_backend_placed_buffer_type_new_t)(ggml_backend_dev_t device, enum ggml_backend_placed_kind kind);
+    typedef void                       (*ggml_backend_placed_buffer_type_free_t)(ggml_backend_buffer_type_t buft);
+    // set the placement of a tensor before it is allocated in a buffer of this type; a tensor without ranges is in device memory
+    // the ranges are sorted, contiguous, aligned to the buffer type alignment and cover [0, alloc size rounded up to the alignment)
+    typedef void                       (*ggml_backend_placed_buffer_type_set_ranges_t)(ggml_backend_buffer_type_t buft, const struct ggml_tensor * tensor,
+                                                                                       const struct ggml_backend_placed_range * ranges, size_t n_ranges);
+
     //
     // Backend registry
     //
