@@ -163,6 +163,9 @@ struct llama_model_loader {
 
     std::map<ctx_key, ggml_context_ptr, ctx_key_comparator> ctx_map;
 
+    // MoE offload: the placed buffer type of each device, for the expert tensors of the layers on that device
+    std::map<ggml_backend_dev_t, ggml_backend_buffer_type_t> moe_placed_bufts;
+
     // buffer types of the matmul weights, their scales are placed with them
     std::unordered_map<std::string, ggml_backend_buffer_type_t> matmul_weight_bufts;
 

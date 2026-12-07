@@ -1413,6 +1413,19 @@ struct ggml_tensor * llama_model_loader::create_tensor(
             }
         }
 
+        // MoE offload: the expert tensors of the layers on a device with a placed buffer type, unless overridden
+        if (!buft && !moe_placed_bufts.empty() && info.layer == LLM_TENSOR_LAYER_REPEATING && info.op == GGML_OP_MUL_MAT_ID &&
+                tn.suffix != nullptr && strcmp(tn.suffix, "weight") == 0 && t_meta->ne[2] == hparams.n_expert && t_meta->ne[3] == 1) {
+            const auto it = moe_placed_bufts.find(buft_list->front().first);
+            if (it != moe_placed_bufts.end()) {
+                const buft_list_t placed = { { it->first, it->second } };
+                buft = select_weight_buft(hparams, t_meta, scale_meta, op, &placed);
+                if (!buft) {
+                    LLAMA_LOG_WARN("%s: %s (%s) cannot be placed per expert, keeping it in device memory\n", __func__, tn.str().c_str(), ggml_type_name(t_meta->type));
+                }
+            }
+        }
+
         if (!buft) {
             buft = select_weight_buft(hparams, t_meta, scale_meta, op, buft_list);
             if (!buft) {

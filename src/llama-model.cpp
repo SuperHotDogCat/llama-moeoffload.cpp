@@ -7,6 +7,7 @@
 #include "llama-mmap.h"
 #include "llama-cparams.h"
 #include "llama-model-loader.h"
+#include "llama-moe-placement.h"
 
 #include "llama-kv-cache.h"
 #include "llama-kv-cache-iswa.h"
@@ -29,6 +30,7 @@
 #include <cassert>
 #include <cfloat>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cmath>
@@ -1495,6 +1497,59 @@ struct llama_model::impl {
     std::unordered_map<void *, void (*)(void *)> pinned;
     size_t pinned_bytes = 0;
 
+    // MoE offload: declared before ctxs_bufs, so that the buffers are freed before their buffer types and the placement
+    struct moe_placed_buft {
+        ggml_backend_buffer_type_t             buft    = nullptr;
+        ggml_backend_placed_buffer_type_free_t free_fn = nullptr;
+        ggml_backend_placed_buffer_verify_t    verify  = nullptr;
+
+        moe_placed_buft() = default;
+        moe_placed_buft(const moe_placed_buft &) = delete;
+        moe_placed_buft & operator=(const moe_placed_buft &) = delete;
+        ~moe_placed_buft() {
+            if (buft) {
+                free_fn(buft);
+            }
+        }
+    };
+    std::vector<std::unique_ptr<moe_placed_buft>> moe_placed_bufts;
+    llama_moe_placement moe_placement;
+    std::unordered_map<const ggml_tensor *, int32_t> moe_placed_tensor_il;
+
+    const moe_placed_buft * find_moe_placed(ggml_backend_buffer_type_t buft) const {
+        for (const auto & p : moe_placed_bufts) {
+            if (p->buft == buft) {
+                return p.get();
+            }
+        }
+        return nullptr;
+    }
+
+    // ggml_backend_placement_t of the placed buffer types, user_data is the impl
+    static bool moe_placement_cb(const ggml_tensor * tensor, bool * expert_on_device, void * user_data) {
+        const auto * self = (const impl *) user_data;
+        const auto it = self->moe_placed_tensor_il.find(tensor);
+        const auto * l = it != self->moe_placed_tensor_il.end() ? self->moe_placement.find_placed(it->second) : nullptr;
+        if (!l || (int64_t) l->on_device.size() != tensor->ne[2]) {
+            return false;
+        }
+        std::copy(l->on_device.begin(), l->on_device.end(), expert_on_device);
+        return true;
+    }
+
+    // bytes of the experts in host memory among the tensors of ctx
+    size_t moe_placed_host_bytes(ggml_context * ctx) const {
+        size_t n = 0;
+        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+            const auto it = moe_placed_tensor_il.find(t);
+            const auto * l = it != moe_placed_tensor_il.end() ? moe_placement.find_placed(it->second) : nullptr;
+            if (l) {
+                n += std::count(l->on_device.begin(), l->on_device.end(), false) * t->nb[2];
+            }
+        }
+        return n;
+    }
+
     // contexts where the model tensors metadata is stored as well as the corresponding buffers:
     std::vector<std::pair<ggml_context_ptr, std::vector<ggml_backend_buffer_ptr>>> ctxs_bufs;
 
@@ -1984,6 +2039,39 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     // assign the output layer
     pimpl->dev_output = get_layer_buft_list(n_layer_all);
 
+    // MoE offload: a placed buffer type for each device that computes MoE layers
+    if (params.moe_offload_counts != nullptr) {
+        if (hparams.n_expert == 0) {
+            throw std::runtime_error("MoE offload: the model has no experts");
+        }
+        if (split_mode == LLAMA_SPLIT_MODE_ROW || split_mode == LLAMA_SPLIT_MODE_TENSOR) {
+            throw std::runtime_error("MoE offload: --split-mode row and tensor are not supported, use --split-mode layer or none");
+        }
+        for (int il = 0; il < n_layer_all; ++il) {
+            ggml_backend_dev_t dev = pimpl->dev_layer[il].dev;
+            if (dev == cpu_dev || ml.moe_placed_bufts.count(dev) > 0) {
+                continue;
+            }
+            ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+            auto new_fn = (ggml_backend_dev_placed_buffer_type_new_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_dev_placed_buffer_type_new");
+            auto p = std::make_unique<llama_model::impl::moe_placed_buft>();
+            p->free_fn = (ggml_backend_placed_buffer_type_free_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_placed_buffer_type_free");
+            p->verify  = (ggml_backend_placed_buffer_verify_t)    ggml_backend_reg_get_proc_address(reg, "ggml_backend_placed_buffer_verify");
+            if (!new_fn || !p->free_fn || !p->verify) {
+                throw std::runtime_error(format("MoE offload: device %s does not support it (needs a CUDA build on Linux)", ggml_backend_dev_name(dev)));
+            }
+            p->buft = new_fn(dev, llama_model::impl::moe_placement_cb, pimpl.get());
+            if (!p->buft) {
+                throw std::runtime_error(format("MoE offload: device %s cannot read host memory in place, see the log above", ggml_backend_dev_name(dev)));
+            }
+            ml.moe_placed_bufts[dev] = p->buft;
+            pimpl->moe_placed_bufts.push_back(std::move(p));
+        }
+        if (pimpl->moe_placed_bufts.empty()) {
+            LLAMA_LOG_WARN("%s: MoE offload: no layer is on a GPU, nothing to place\n", __func__);
+        }
+    }
+
     const auto TENSOR_NOT_REQUIRED = llama_model_loader::TENSOR_NOT_REQUIRED;
 
     // create tensors for the weights
@@ -2019,6 +2107,38 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     }
 
     ml.done_getting_tensors();
+
+    // MoE offload: select the experts in device memory, before the buffers are allocated
+    if (params.moe_offload_counts != nullptr) {
+        // every MoE layer must have counts, also the layers whose experts are not placed
+        const std::regex exps_weight("\\.ffn_(up|down|gate|gate_up)_(ch|)exps\\.weight$");
+        std::map<int32_t, llama_moe_placement_layer> moe_layers;
+        for (auto & [ctx_key, ctx_ptr] : ml.ctx_map) {
+            const bool placed = pimpl->find_moe_placed(ctx_key.buft) != nullptr;
+            for (ggml_tensor * t = ggml_get_first_tensor(ctx_ptr.get()); t != nullptr; t = ggml_get_next_tensor(ctx_ptr.get(), t)) {
+                const std::string name = ggml_get_name(t);
+                const bool is_placed = placed && t->ne[2] == (int64_t) hparams.n_expert && name.size() > 7 && name.compare(name.size() - 7, 7, ".weight") == 0;
+                int il = -1;
+                if ((!is_placed && !std::regex_search(name, exps_weight)) || sscanf(name.c_str(), "blk.%d.", &il) != 1 || il < 0 || il >= n_layer_all) {
+                    continue;
+                }
+                auto & l = moe_layers.try_emplace(il, llama_moe_placement_layer{ il, -1, 0 }).first->second;
+                if (is_placed) {
+                    const auto it = std::find_if(devices.begin(), devices.end(), [&](const auto & d) { return d.dev == pimpl->dev_layer[il].dev; });
+                    l.device = (int32_t) (it - devices.begin());
+                    l.expert_bytes += t->nb[2];
+                    pimpl->moe_placed_tensor_il[t] = il;
+                }
+            }
+        }
+        std::vector<llama_moe_placement_layer> layers_vec;
+        for (const auto & [il, l] : moe_layers) {
+            layers_vec.push_back(l);
+        }
+        pimpl->moe_placement = llama_moe_placement_select(layers_vec, hparams.n_expert,
+            params.moe_offload_counts, params.n_moe_offload_counts, params.moe_offload_size, params.moe_offload_policy);
+        llama_moe_placement_print(pimpl->moe_placement, params.moe_offload_policy);
+    }
 
     if (per_layer_tok_embd && ml.lazy.has(per_layer_tok_embd)) {
         LLAMA_LOG_INFO("%s: enabling prefetch for '%s'\n", __func__, per_layer_tok_embd->name);
@@ -2110,7 +2230,7 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
                 throw std::runtime_error(format("unable to allocate %s buffer", ggml_backend_buft_name(buft)));
             }
             // lock the buffers that hold the tensors: a multi_buffer has no base, and its parts are pageable memory when pinning fails
-            if (use_mlock && !ml.no_alloc && ggml_backend_buffer_is_host(buf)) {
+            if (use_mlock && !ml.no_alloc && (ggml_backend_buffer_is_host(buf) || pimpl->find_moe_placed(buft) != nullptr)) {
                 std::vector<ggml_backend_buffer_t> lock_bufs;
                 for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
                     if (t->buffer != nullptr && std::find(lock_bufs.begin(), lock_bufs.end(), t->buffer) == lock_bufs.end()) {
@@ -2198,6 +2318,19 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     }
 
     load_tensors_hadamard();
+
+    // MoE offload: check that every page of the placed buffers is on its node
+    if (!ml.no_alloc) {
+        for (const auto & [ctx, bufs] : pimpl->ctxs_bufs) {
+            for (const auto & buf : bufs) {
+                const auto * placed = pimpl->find_moe_placed(ggml_backend_buffer_get_type(buf.get()));
+                if (placed && ggml_backend_buffer_get_size(buf.get()) > 0 && placed->verify(buf.get()) != 0) {
+                    LLAMA_LOG_WARN("%s: MoE offload: %s buffer has pages on the wrong NUMA node, the placement is not what was requested (see the log above)\n",
+                        __func__, ggml_backend_buffer_name(buf.get()));
+                }
+            }
+        }
+    }
 
     return true;
 }
@@ -2666,6 +2799,13 @@ std::map<ggml_backend_buffer_type_t, size_t> llama_model::memory_breakdown() con
                 // GGML_ASSERT(ggml_backend_buffer_get_base(buf.get()) != nullptr); // multi_buffer does not have a defined base
                 ret[ggml_backend_buffer_get_type(buf.get())] += ggml_backend_buffer_get_size(buf.get());
             }
+        }
+        // MoE offload: the experts in host memory of a placed buffer count as host memory
+        if (!bufs.empty() && pimpl->find_moe_placed(ggml_backend_buffer_get_type(bufs[0].get()))) {
+            const size_t host = pimpl->moe_placed_host_bytes(ctx.get());
+            auto & dev = ret[ggml_backend_buffer_get_type(bufs[0].get())];
+            dev -= std::min(dev, host);
+            ret[ggml_backend_cpu_buffer_type()] += host;
         }
     }
     return ret;
