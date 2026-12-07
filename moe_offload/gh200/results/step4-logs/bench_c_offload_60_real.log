@@ -1,0 +1,15 @@
+0.00.411.189 W load: setting token '<|channel|>' (200005) attribute to USER_DEFINED (16), old attributes: 8
+0.00.411.358 W load: setting token '<|message|>' (200008) attribute to USER_DEFINED (16), old attributes: 8
+0.00.411.396 W load: setting token '<|constrain|>' (200003) attribute to USER_DEFINED (16), old attributes: 8
+0.00.413.785 W load: setting token '<|start|>' (200006) attribute to USER_DEFINED (16), old attributes: 8
+0.00.414.498 W load: special_eog_ids contains both '<|return|>' and '<|call|>', or '<|calls|>' and '<|flush|>' tokens, removing '<|end|>' token from EOG list
+0.11.530.950 W llama_context: n_ctx is not divisible by n_seq_max - rounding down to 24576
+
+llama_batched_bench: n_kv_max = 24576, n_batch = 2048, n_ubatch = 512, flash_attn = -1, is_pp_shared = 0, is_tg_separate = 0, n_gpu_layers = -1, n_threads = 72, n_threads_batch = 72
+
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.161 |  3183.01 |    0.652 |   196.28 |    0.813 |   787.21 |
+|   512 |    128 |    8 |   5120 |    1.005 |  4075.01 |    1.949 |   525.34 |    2.954 |  1733.03 |
+|   512 |    128 |   32 |  20480 |    3.968 |  4128.84 |    3.822 |  1071.77 |    7.790 |  2629.05 |
+

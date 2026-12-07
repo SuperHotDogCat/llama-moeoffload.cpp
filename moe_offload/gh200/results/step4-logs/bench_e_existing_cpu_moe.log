@@ -1,0 +1,16 @@
+0.00.417.828 W load: setting token '<|channel|>' (200005) attribute to USER_DEFINED (16), old attributes: 8
+0.00.417.999 W load: setting token '<|message|>' (200008) attribute to USER_DEFINED (16), old attributes: 8
+0.00.418.037 W load: setting token '<|constrain|>' (200003) attribute to USER_DEFINED (16), old attributes: 8
+0.00.420.414 W load: setting token '<|start|>' (200006) attribute to USER_DEFINED (16), old attributes: 8
+0.00.421.131 W load: special_eog_ids contains both '<|return|>' and '<|call|>', or '<|calls|>' and '<|flush|>' tokens, removing '<|end|>' token from EOG list
+0.00.441.352 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.00.963.835 W llama_context: n_ctx is not divisible by n_seq_max - rounding down to 24576
+
+llama_batched_bench: n_kv_max = 24576, n_batch = 2048, n_ubatch = 512, flash_attn = -1, is_pp_shared = 0, is_tg_separate = 0, n_gpu_layers = -1, n_threads = 72, n_threads_batch = 72
+
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.274 |  1870.83 |    1.655 |    77.34 |    1.929 |   331.82 |
+|   512 |    128 |    8 |   5120 |    1.832 |  2235.56 |    5.213 |   196.43 |    7.045 |   726.73 |
+|   512 |    128 |   32 |  20480 |    7.346 |  2230.42 |   10.419 |   393.14 |   17.764 |  1152.87 |
+

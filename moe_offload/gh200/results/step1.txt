@@ -1,0 +1,145 @@
+date: 2026-12-07T12:18:37+09:00  host: gh1  commit: 90a6562cd4bdf1b920af4e129f37ca3ef0347684
+
+==== Host ====
+Linux gh1 5.14.0-741.29.1.el9_9.aarch64+64k #1 SMP PREEMPT_DYNAMIC Tue Dec 1 18:24:53 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+CPU arch: aarch64
+Page size: 65536 bytes
+THP: [always] madvise never
+
+==== GPU / driver ====
+index, name, memory.total [MiB], memory.used [MiB], driver_version
+0, NVIDIA GH200 480GB, 97871 MiB, 1 MiB, 620.70.10
+
+    Addressing Mode                                    : ATS
+    Product Name                                       : NVIDIA GH200 480GB
+CUDA UMD Version                                       : 13.5
+CUDA Version                                           : 13.5 [Deprecated; will be removed in CUDA 14.0. Use CUDA UMD Version instead]
+Driver Version                                         : 620.70.10 [Deprecated; will be removed in CUDA 14.0. Use KMD Version instead]
+KMD Version                                            : 620.70.10
+
+CoherentGPUMemoryMode (numa = HBM onlined as a NUMA node; driver/CDMM = not):
+CoherentGPUMemoryMode: "numa"
+
+==== CUDA toolkit ====
+Cuda compilation tools, release 13.4, V13.4.59
+Build cuda_13.4.r13.4/compiler.38657139_0
+/usr/local/cuda/include/cuda.h:
+#define CUDA_VERSION 13040
+  CU_MEM_LOCATION_TYPE_HOST_NUMA: present
+  CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID: present
+/usr/local/cuda/include/cuda.h:
+#define CUDA_VERSION 13040
+  CU_MEM_LOCATION_TYPE_HOST_NUMA: present
+  CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID: present
+
+==== NUMA topology (look for a node holding GPU HBM, ~96-144 GB with no CPUs) ====
+available: 9 nodes (0-8)
+node 0 cpus: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71
+node 0 size: 489905 MB
+node 0 free: 434082 MB
+node 1 cpus:
+node 1 size: 97280 MB
+node 1 free: 97279 MB
+node 2 cpus:
+node 2 size: 0 MB
+node 2 free: 0 MB
+node 3 cpus:
+node 3 size: 0 MB
+node 3 free: 0 MB
+node 4 cpus:
+node 4 size: 0 MB
+node 4 free: 0 MB
+node 5 cpus:
+node 5 size: 0 MB
+node 5 free: 0 MB
+node 6 cpus:
+node 6 size: 0 MB
+node 6 free: 0 MB
+node 7 cpus:
+node 7 size: 0 MB
+node 7 free: 0 MB
+node 8 cpus:
+node 8 size: 0 MB
+node 8 free: 0 MB
+node distances:
+node   0   1   2   3   4   5   6   7   8 
+  0:  10  80  80  80  80  80  80  80  80 
+  1:  80  10  11  11  11  11  11  11  11 
+  2:  80  11  10  11  11  11  11  11  11 
+  3:  80  11  11  10  11  11  11  11  11 
+  4:  80  11  11  11  10  11  11  11  11 
+  5:  80  11  11  11  11  10  11  11  11 
+  6:  80  11  11  11  11  11  10  11  11 
+  7:  80  11  11  11  11  11  11  10  11 
+  8:  80  11  11  11  11  11  11  11  10 
+
+==== Python / PyTorch (optional) ====
+torch 2.14.0a0+4fdf77b940.nv26.08 cuda 13.4 available True
+  [0] NVIDIA GH200 480GB 95.0 GiB cc=9.0
+
+==== Device attributes via CUDA runtime (optional, needs nvcc) ====
+dev 0: pageableMemoryAccess=1 usesHostPageTables(ATS)=1 concurrentManaged=1 hostNumaId=0 hostNumaVmmSupported=1
+
+==== Verdict hints ====
+- GH200 expected: aarch64, 'Addressing Mode: ATS', pageableMemoryAccess=1, usesHostPageTables=1.
+- egm backend needs CU_MEM_LOCATION_TYPE_HOST_NUMA in cuda.h and a valid hostNumaId.
+- numa backend with GPU-side mbind needs CoherentGPUMemoryMode=numa and an HBM-sized CPU-less node;
+  in CDMM (the default from driver R615 / CUDA 13.4) the GPU node shows 0 MB and mbind cannot place pages in HBM.
+
+==== Build prerequisites ====
+cmake     cmake version 3.31.6
+gcc       gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+g++       g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+ninja     1.13.0.git.kitware.jobserver-pipe-1
+nvcc      nvcc: NVIDIA (R) Cuda compiler driver
+numactl   2.0.18
+numastat  numastat: unrecognized option '--version'
+/usr/include/numaif.h: present
+/usr/include/numa.h: present
+lrwxrwxrwx 1 root root    16 Jan  9  2026 /usr/lib/aarch64-linux-gnu/libnuma.so -> libnuma.so.1.0.0
+lrwxrwxrwx 1 root root    16 Jan  9  2026 /usr/lib/aarch64-linux-gnu/libnuma.so.1 -> libnuma.so.1.0.0
+-rw-r--r-- 1 root root 68424 Jan  9  2026 /usr/lib/aarch64-linux-gnu/libnuma.so.1.0.0
+libnuma.so: not found
+
+==== Kernel memory policy / migration knobs ====
+numa_balancing: 0
+THP defrag: always defer defer+madvise [madvise] never
+uvm_ats_mode=1
+uvm_disable_sam_migration=N
+uvm_perf_access_counter_batch_count=256
+uvm_perf_access_counter_migration_enable=-1
+uvm_perf_access_counter_threshold=256
+uvm_perf_migrate_cpu_preunmap_block_order=2
+uvm_perf_migrate_cpu_preunmap_enable=1
+
+==== Free memory per NUMA node ====
+node0: MemTotal:=501663360kB MemFree:=444013568kB 
+node1: MemTotal:=99614720kB MemFree:=99613760kB 
+node2: MemTotal:=0kB MemFree:=0kB 
+node3: MemTotal:=0kB MemFree:=0kB 
+node4: MemTotal:=0kB MemFree:=0kB 
+node5: MemTotal:=0kB MemFree:=0kB 
+node6: MemTotal:=0kB MemFree:=0kB 
+node7: MemTotal:=0kB MemFree:=0kB 
+node8: MemTotal:=0kB MemFree:=0kB 
+	[4mGPU0	NIC0	NIC1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	SYS	SYS	0-71	0,2-8		1
+NIC0	SYS	 X 	PIX				
+NIC1	SYS	PIX	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+NIC Legend:
+
+  NIC0: mlx5_0
+  NIC1: mlx5_1
+

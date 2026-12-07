@@ -1,0 +1,4 @@
+The history of the GH200 superchip begins with the development of the first generation of GPUs, which were primarily used for graphics rendering. Over time, GPUs evolved to become more powerful and versatile, and they began to be used for a wide range of applications, including scientific computing, machine learning, and artificial intelligence.
+
+The GH200 superchip is a product of this
+

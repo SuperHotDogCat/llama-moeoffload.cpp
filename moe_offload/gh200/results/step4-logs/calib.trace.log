@@ -1,0 +1,16 @@
+0.00.793.756 W load: setting token '<|channel|>' (200005) attribute to USER_DEFINED (16), old attributes: 8
+0.00.793.916 W load: setting token '<|message|>' (200008) attribute to USER_DEFINED (16), old attributes: 8
+0.00.793.954 W load: setting token '<|constrain|>' (200003) attribute to USER_DEFINED (16), old attributes: 8
+0.00.796.296 W load: setting token '<|start|>' (200006) attribute to USER_DEFINED (16), old attributes: 8
+0.00.796.970 W load: special_eog_ids contains both '<|return|>' and '<|call|>', or '<|calls|>' and '<|flush|>' tokens, removing '<|end|>' token from EOG list
+0.00.817.032 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.04.290.960 I cmn          init: llama threadpool init, n_threads = 72
+0.04.349.957 I 
+0.04.350.053 I system_info: n_threads = 72 (n_threads_batch = 72) / 72 | CUDA : ARCHS = 900 | USE_GRAPHS = 1 | FA_QUANTS = q4_0-q4_0,q8_0-q8_0,f16-f16,bf16-bf16,f8_e4m3-f8_e4m3 | NATIVE_FP8 = 1 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | SVE = 1 | DOTPROD = 1 | SVE_CNT = 16 | OPENMP = 1 | REPACK = 1 | 
+0.04.350.068 I perplexity: tokenizing the input ..
+0.04.566.559 I perplexity: tokenization took 216.486 ms
+0.04.566.605 I perplexity: calculating perplexity over 32 chunks, n_ctx=512, batch_size=512, n_seq=1
+0.06.549.997 I perplexity: 1.98 seconds per pass - ETA 1.05 minutes
+[1]1.9213,[2]2.0636,[3]2.4594,[4]2.6456,[5]2.7665,[6]2.6790,[7]3.0313,[8]3.1573,[9]3.2885,[10]3.4167,[11]3.3548,[12]3.1477,[13]3.1892,[14]3.2379,[15]3.3181,[16]3.2648,[17]3.3229,[18]3.2025,[19]3.1874,[20]3.1793,[21]3.2110,[22]3.0713,[23]3.1086,[24]3.0513,[25]3.0762,[26]3.0786,[27]3.0134,[28]3.0654,[29]3.1004,[30]3.1457,[31]3.2242,[32]3.2257,
+1.10.442.434 I Final estimate: PPL = 3.2257 +/- 0.07774
+

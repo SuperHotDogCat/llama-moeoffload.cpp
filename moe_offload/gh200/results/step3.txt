@@ -1,0 +1,176 @@
++ date -Is
+2026-12-07T12:48:11+09:00
++ hostname
+gh1
++ git rev-parse HEAD
+90a6562cd4bdf1b920af4e129f37ca3ef0347684
++ ls -la ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf
+-rw-r--r-- 1 root root 63387346208 Dec  4 18:02 ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf
++ grep -E 'error|FAILED'
++ head -20
+++ nproc
++ cmake --build build-gh200 -j 72 --target llama-completion llama-perplexity test-moe-placement
++ for b in llama-completion llama-perplexity test-moe-placement
++ '[' -x build-gh200/bin/llama-completion ']'
++ for b in llama-completion llama-perplexity test-moe-placement
++ '[' -x build-gh200/bin/llama-perplexity ']'
++ for b in llama-completion llama-perplexity test-moe-placement
++ '[' -x build-gh200/bin/test-moe-placement ']'
++ '[' -z '' ']'
+++ basename ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf .gguf
++ COUNTS=moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json
++ python3 -I moe_offload/moe_offload_tool.py synth ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -o moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json
+wrote SYNTHETIC counts for 36 MoE layers x 128 experts to moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json
++ build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -p hi -n 1 -no-cnv -v --moe-offload-counts moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json --moe-cache-mib 1
+++ grep 'llama_moe_placement_print: policy' moe_offload/gh200/results/step3-logs/probe.log
+++ tail -1
+++ sed -E 's/.*in device memory \(([0-9.]+) MiB\), [0-9]+ in host memory \(([0-9.]+) MiB\).*/\1 \2/'
+++ awk '{printf "%d", $1 + $2}'
++ total_mib=58092
++ '[' -z 58092 ']'
++ '[' 58092 -le 0 ']'
++ BUDGET_MIB=14523
++ BUDGET2_MIB=34855
++ echo 'experts: 58092 MiB; budgets 14523 and 34855 MiB'
+experts: 58092 MiB; budgets 14523 and 34855 MiB
++ grep -E 'MoE offload|placed|error' moe_offload/gh200/results/step3-logs/probe.log
++ head -20
+0.00.570.873 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.00.827.444 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.07.895.528 I ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 0.00 MiB in device memory (node 1), 58097.25 MiB in host memory (node 0); page 64 KiB, 0 unaligned expert boundaries rounded with the device up, device memory +0.00 MiB from the request; 0 misplaced pages
+0.08.239.031 D ~ggml_cuda_placed_mapping: unmapped 58097.31 MiB, 0.00 MiB still mapped by placed buffers
++ COMMON='-m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf'
++ PPL='-f moe_offload/gh200/results/step3-logs/ppl_text.txt -c 512 --chunks 16 -b 512'
++ GEN=(-p "The history of the GH200 superchip begins" -n 64 --temp 0 --seed 1 -no-cnv)
++ OFF1='--moe-offload-counts moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json --moe-cache-mib 14523 --moe-offload-policy global'
++ OFF2='--moe-offload-counts moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json --moe-cache-mib 34855 --moe-offload-policy global'
++ set +x
+ppl_off1: exit 0, peak nvidia-smi memory.used 17595 MiB, peak process pages per NUMA node: node0=104332MiB node1=14674.6MiB node2=0MiB node3=0MiB node4=0MiB node5=0MiB node6=0MiB node7=0MiB node8=0MiB
+ppl_off2: exit 0, peak nvidia-smi memory.used 37983 MiB, peak process pages per NUMA node: node0=83951MiB node1=35055.4MiB node2=0MiB node3=0MiB node4=0MiB node5=0MiB node6=0MiB node7=0MiB node8=0MiB
+ppl_base: exit 0, peak nvidia-smi memory.used 61022 MiB, peak process pages per NUMA node: node0=60073.2MiB node1=0MiB node2=0MiB node3=0MiB node4=0MiB node5=0MiB node6=0MiB node7=0MiB node8=0MiB
++ for r in ppl_off1 ppl_off2
++ echo '== ppl_off1'
+== ppl_off1
++ grep -E 'ggml_backend_cuda_dev_placed_buffer_type_new|ggml_backend_cuda_placed_buffer_verify|verify|wrong node|misplaced|mbind|POPULATE|MoE offload|common_fit|fit_params' moe_offload/gh200/results/step3-logs/ppl_off1.log
++ head -30
+0.00.146.625 I cmn  common_fit_a: fitting params to device memory ...
+0.00.146.627 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.419.949 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.00.478.460 I common_fit_params: successfully fit params to free device memory
+0.00.478.463 I common_fit_params: fitting params to free memory took 0.33 seconds
+0.00.672.656 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.09.834.585 D verify: after load: all 929556 pages on their node
+0.09.834.614 I ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 14674.50 MiB in device memory (node 1), 43422.75 MiB in host memory (node 0); page 64 KiB, 5145 unaligned expert boundaries rounded with the device up, device memory +164.06 MiB from the request; 0 misplaced pages
+0.14.680.542 D verify: before unmap: all 929556 pages on their node
++ grep -E 'llama_moe_placement_print: (policy|device)' moe_offload/gh200/results/step3-logs/ppl_off1.log
++ tail -3
+0.00.426.217 I llama_moe_placement_print: policy global: 1151 experts in device memory (14510.44 MiB), 3457 in host memory (43581.75 MiB), weighted device hit rate 0.7952
+0.00.678.891 I llama_moe_placement_print: device 0: budget 14523.00 MiB
+0.00.678.893 I llama_moe_placement_print: policy global: 1151 experts in device memory (14510.44 MiB), 3457 in host memory (43581.75 MiB), weighted device hit rate 0.7952
++ grep -E 'model buffer size|CUDA0_Placed' moe_offload/gh200/results/step3-logs/ppl_off1.log
++ head -10
+0.00.419.949 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.00.425.450 D done_getting_tensors: tensor 'blk.0.ffn_gate_exps.weight' (mxfp4) (and 107 others) cannot be used with preferred buffer type CUDA0, using CUDA0_Placed instead
+0.00.426.347 I load_tensors:        CUDA0 model buffer size =     0.00 MiB
+0.00.426.347 I load_tensors: CUDA0_Placed model buffer size =     0.00 MiB
+0.00.426.348 I load_tensors:    CUDA_Host model buffer size =     0.00 MiB
+0.00.672.656 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.04.544.399 I load_tensors:   CPU_Mapped model buffer size =   586.82 MiB
+0.04.544.401 I load_tensors:        CUDA0 model buffer size =  1759.48 MiB
+0.04.544.402 I load_tensors: CUDA0_Placed model buffer size = 58097.25 MiB
+0.09.834.614 I ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 14674.50 MiB in device memory (node 1), 43422.75 MiB in host memory (node 0); page 64 KiB, 5145 unaligned expert boundaries rounded with the device up, device memory +164.06 MiB from the request; 0 misplaced pages
++ grep -E 'Final estimate|estimated PPL' moe_offload/gh200/results/step3-logs/ppl_off1.log
+0.14.550.648 I Final estimate: PPL = 6.6767 +/- 0.27868
++ for r in ppl_off1 ppl_off2
++ echo '== ppl_off2'
+== ppl_off2
++ grep -E 'ggml_backend_cuda_dev_placed_buffer_type_new|ggml_backend_cuda_placed_buffer_verify|verify|wrong node|misplaced|mbind|POPULATE|MoE offload|common_fit|fit_params' moe_offload/gh200/results/step3-logs/ppl_off2.log
++ head -30
+0.00.146.695 I cmn  common_fit_a: fitting params to device memory ...
+0.00.146.698 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.438.995 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.00.506.912 I common_fit_params: successfully fit params to free device memory
+0.00.506.914 I common_fit_params: fitting params to free memory took 0.36 seconds
+0.00.708.408 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.12.111.326 D verify: after load: all 929556 pages on their node
+0.12.111.356 I ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 35055.38 MiB in device memory (node 1), 23041.88 MiB in host memory (node 0); page 64 KiB, 6552 unaligned expert boundaries rounded with the device up, device memory +210.15 MiB from the request; 0 misplaced pages
+0.14.946.333 D verify: before unmap: all 929556 pages on their node
++ grep -E 'llama_moe_placement_print: (policy|device)' moe_offload/gh200/results/step3-logs/ppl_off2.log
++ tail -3
+0.00.445.256 I llama_moe_placement_print: policy global: 2764 experts in device memory (34845.23 MiB), 1844 in host memory (23246.96 MiB), weighted device hit rate 0.9276
+0.00.714.650 I llama_moe_placement_print: device 0: budget 34855.00 MiB
+0.00.714.653 I llama_moe_placement_print: policy global: 2764 experts in device memory (34845.23 MiB), 1844 in host memory (23246.96 MiB), weighted device hit rate 0.9276
++ grep -E 'model buffer size|CUDA0_Placed' moe_offload/gh200/results/step3-logs/ppl_off2.log
++ head -10
+0.00.438.995 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.00.444.474 D done_getting_tensors: tensor 'blk.0.ffn_gate_exps.weight' (mxfp4) (and 107 others) cannot be used with preferred buffer type CUDA0, using CUDA0_Placed instead
+0.00.445.397 I load_tensors:        CUDA0 model buffer size =     0.00 MiB
+0.00.445.398 I load_tensors: CUDA0_Placed model buffer size =     0.00 MiB
+0.00.445.398 I load_tensors:    CUDA_Host model buffer size =     0.00 MiB
+0.00.708.408 I ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+0.05.859.351 I load_tensors:   CPU_Mapped model buffer size =   586.82 MiB
+0.05.859.353 I load_tensors:        CUDA0 model buffer size =  1759.48 MiB
+0.05.859.355 I load_tensors: CUDA0_Placed model buffer size = 58097.25 MiB
+0.12.111.356 I ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 35055.38 MiB in device memory (node 1), 23041.88 MiB in host memory (node 0); page 64 KiB, 6552 unaligned expert boundaries rounded with the device up, device memory +210.15 MiB from the request; 0 misplaced pages
++ grep -E 'Final estimate|estimated PPL' moe_offload/gh200/results/step3-logs/ppl_off2.log
+0.14.861.211 I Final estimate: PPL = 6.6767 +/- 0.27868
++ echo '== baseline (default launch, no offload)'
+== baseline (default launch, no offload)
++ grep -E 'model buffer size|common_fit|overrid' moe_offload/gh200/results/step3-logs/ppl_base.log
++ head -12
+0.00.147.587 I cmn  common_fit_a: fitting params to device memory ...
+0.00.147.589 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.199.618 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.447.975 I load_tensors:        CUDA0 model buffer size =     0.00 MiB
+0.00.447.975 I load_tensors:    CUDA_Host model buffer size =     0.00 MiB
+0.00.513.500 I common_fit_params: successfully fit params to free device memory
+0.00.513.503 I common_fit_params: fitting params to free memory took 0.37 seconds
+0.00.564.635 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.01.311.547 I load_tensors:   CPU_Mapped model buffer size =   586.82 MiB
+0.01.311.547 I load_tensors:        CUDA0 model buffer size = 59851.68 MiB
++ grep -E 'Final estimate|estimated PPL' moe_offload/gh200/results/step3-logs/ppl_base.log
+0.03.950.961 I Final estimate: PPL = 6.6767 +/- 0.27868
++ python3 -I moe_offload/moe_offload_tool.py check moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json moe_offload/gh200/results/step3-logs/ppl_off1.log --budget-mib 14523 --policy global --oracle ../.claude/skills/implement-moe-offload/scripts/plan_placement.py
+plan_placement.py: same result as the port for 36 layers
+36 placed layers, 1151 experts in device memory, 0 mismatches
++ python3 -I moe_offload/moe_offload_tool.py check moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json moe_offload/gh200/results/step3-logs/ppl_off2.log --budget-mib 34855 --policy global --oracle ../.claude/skills/implement-moe-offload/scripts/plan_placement.py
+plan_placement.py: same result as the port for 36 layers
+36 placed layers, 2764 experts in device memory, 0 mismatches
+++ command -v compute-sanitizer
+++ ls /usr/local/cuda/bin/compute-sanitizer
++ CS=
++ '[' -n '' ']'
++ echo 'compute-sanitizer not found'
+compute-sanitizer not found
++ build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -p 'The history of the GH200 superchip begins' -n 64 --temp 0 --seed 1 -no-cnv --moe-offload-counts moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json --moe-cache-mib 14523 --moe-offload-policy global
++ build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -p 'The history of the GH200 superchip begins' -n 64 --temp 0 --seed 1 -no-cnv --moe-offload-counts moe_offload/gh200/results/step3-logs/gpt-oss-120b-MXFP4.SYNTHETIC_counts.json --moe-cache-mib 34855 --moe-offload-policy global
++ build-gh200/bin/llama-completion -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -p 'The history of the GH200 superchip begins' -n 64 --temp 0 --seed 1 -no-cnv
++ for g in gen_off1 gen_off2 gen_base
++ '[' -s moe_offload/gh200/results/step3-logs/gen_off1.txt ']'
++ for g in gen_off1 gen_off2 gen_base
++ '[' -s moe_offload/gh200/results/step3-logs/gen_off2.txt ']'
++ for g in gen_off1 gen_off2 gen_base
++ '[' -s moe_offload/gh200/results/step3-logs/gen_base.txt ']'
++ cat moe_offload/gh200/results/step3-logs/gen_off1.txt
+The history of the GH200 superchip begins with the development of the first generation of GPUs, which were primarily used for graphics rendering. Over time, GPUs evolved to become more powerful and versatile, and they began to be used for a wide range of applications, including scientific computing, machine learning, and artificial intelligence.
+
+The GH200 superchip is a product of this
+
++ echo
+
++ cmp moe_offload/gh200/results/step3-logs/gen_off1.txt moe_offload/gh200/results/step3-logs/gen_off2.txt
++ echo 'greedy text: offload budget 1 == budget 2'
+greedy text: offload budget 1 == budget 2
++ cmp moe_offload/gh200/results/step3-logs/gen_off1.txt moe_offload/gh200/results/step3-logs/gen_base.txt
++ echo 'greedy text: offload == baseline'
+greedy text: offload == baseline
++ grep -E 'eval time|prompt eval' moe_offload/gh200/results/step3-logs/gen_base.log moe_offload/gh200/results/step3-logs/gen_off1.log moe_offload/gh200/results/step3-logs/gen_off2.log
+moe_offload/gh200/results/step3-logs/gen_base.log:0.01.929.740 I common_perf_print: prompt eval time =      38.42 ms /     9 tokens (    4.27 ms per token,   234.25 tokens per second)
+moe_offload/gh200/results/step3-logs/gen_base.log:0.01.929.740 I common_perf_print:        eval time =     274.01 ms /    63 runs   (    4.35 ms per token,   229.91 tokens per second)
+moe_offload/gh200/results/step3-logs/gen_base.log:0.01.929.741 I common_perf_print: unaccounted time =       1.41 ms /   0.4 %      (total - sampling - prompt eval - eval) / (total)
+moe_offload/gh200/results/step3-logs/gen_off1.log:0.10.133.872 I common_perf_print: prompt eval time =      52.66 ms /     9 tokens (    5.85 ms per token,   170.89 tokens per second)
+moe_offload/gh200/results/step3-logs/gen_off1.log:0.10.133.873 I common_perf_print:        eval time =     438.15 ms /    63 runs   (    6.95 ms per token,   143.79 tokens per second)
+moe_offload/gh200/results/step3-logs/gen_off1.log:0.10.133.874 I common_perf_print: unaccounted time =       1.43 ms /   0.3 %      (total - sampling - prompt eval - eval) / (total)
+moe_offload/gh200/results/step3-logs/gen_off2.log:0.12.281.675 I common_perf_print: prompt eval time =      41.80 ms /     9 tokens (    4.64 ms per token,   215.30 tokens per second)
+moe_offload/gh200/results/step3-logs/gen_off2.log:0.12.281.676 I common_perf_print:        eval time =     373.93 ms /    63 runs   (    5.94 ms per token,   168.48 tokens per second)
+moe_offload/gh200/results/step3-logs/gen_off2.log:0.12.281.678 I common_perf_print: unaccounted time =       1.40 ms /   0.3 %      (total - sampling - prompt eval - eval) / (total)

@@ -1,0 +1,219 @@
++ date -Is
+2026-12-07T12:41:15+09:00
++ hostname
+gh1
++ git rev-parse HEAD
+90a6562cd4bdf1b920af4e129f37ca3ef0347684
++ git status --short
++ head -50
+ M common/arg.cpp
+ M common/common.cpp
+ M common/common.h
+ M common/speculative.cpp
+ M ggml/include/ggml-backend.h
+ M ggml/src/ggml-cuda/ggml-cuda.cu
+ M include/llama.h
+ M src/CMakeLists.txt
+ M src/llama-model-loader.cpp
+ M src/llama-model-loader.h
+ M src/llama-model.cpp
+ M tests/CMakeLists.txt
+?? MOE_OFFLOAD_PLAN.md
+?? ggml/src/ggml-cuda/placed.cu
+?? ggml/src/ggml-cuda/placed.cuh
+?? moe_offload/
+?? src/llama-moe-placement.cpp
+?? src/llama-moe-placement.h
+?? tests/test-moe-placement.cpp
++ nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv
+index, name, memory.used [MiB], memory.total [MiB]
+0, NVIDIA GH200 480GB, 0 MiB, 97871 MiB
++ cmake -S . -B build-gh200 -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=90 -DLLAMA_CURL=OFF
+-- The C compiler identification is GNU 13.3.0
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- llama.cpp version: 1.1.1-dev
+CMAKE_BUILD_TYPE=Release
+-- Found Git: /usr/bin/git (found version "2.43.0")
+-- The ASM compiler identification is GNU
+-- Found assembler: /usr/bin/cc
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- ccache found, compilation results will be cached. Disable with GGML_CCACHE=OFF.
+-- CMAKE_SYSTEM_PROCESSOR: aarch64
+-- GGML_SYSTEM_ARCH: ARM
+-- Found OpenMP_C: -fopenmp (found version "4.5")
+-- Found OpenMP_CXX: -fopenmp (found version "4.5")
+-- Found OpenMP: TRUE (found version "4.5")
+-- Including CPU backend
+-- ARM detected
+-- Performing Test GGML_COMPILER_SUPPORTS_FP16_FORMAT_I3E
+-- Performing Test GGML_COMPILER_SUPPORTS_FP16_FORMAT_I3E - Failed
+-- ARM detected flags: -mcpu=neoverse-v2+crc+sve2-sm4+sve2-aes+sve2-sha3+norng+nossbs+nopauth
+-- Performing Test GGML_MACHINE_SUPPORTS_dotprod
+-- Performing Test GGML_MACHINE_SUPPORTS_dotprod - Success
+-- Performing Test GGML_MACHINE_SUPPORTS_i8mm
+-- Performing Test GGML_MACHINE_SUPPORTS_i8mm - Success
+-- Performing Test GGML_MACHINE_SUPPORTS_sve
+-- Performing Test GGML_MACHINE_SUPPORTS_sve - Success
+-- Performing Test GGML_MACHINE_SUPPORTS_sme
+-- Performing Test GGML_MACHINE_SUPPORTS_sme - Failed
+-- Performing Test GGML_MACHINE_SUPPORTS_nosme
+-- Performing Test GGML_MACHINE_SUPPORTS_nosme - Failed
+-- Checking for ARM features using flags:
+--   -mcpu=neoverse-v2+crc+sve2-sm4+sve2-aes+sve2-sha3+norng+nossbs+nopauth+dotprod+i8mm+sve
+-- Performing Test HAVE_DOTPROD
+-- Performing Test HAVE_DOTPROD - Success
+-- Performing Test HAVE_SVE
+-- Performing Test HAVE_SVE - Success
+-- Performing Test HAVE_MATMUL_INT8
+-- Performing Test HAVE_MATMUL_INT8 - Success
+-- Performing Test HAVE_FMA
+-- Performing Test HAVE_FMA - Success
+-- Performing Test HAVE_FP16_VECTOR_ARITHMETIC
+-- Performing Test HAVE_FP16_VECTOR_ARITHMETIC - Success
+-- Performing Test HAVE_SME
+-- Performing Test HAVE_SME - Failed
+-- Adding CPU backend variant ggml-cpu: -mcpu=neoverse-v2+crc+sve2-sm4+sve2-aes+sve2-sha3+norng+nossbs+nopauth+dotprod+i8mm+sve 
+-- Found CUDAToolkit: /usr/local/cuda/targets/sbsa-linux/include (found version "13.4.59")
+-- CUDA Toolkit found
+-- The CUDA compiler identification is NVIDIA 13.4.59 with host compiler GNU 13.3.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /usr/local/cuda/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Using CMAKE_CUDA_ARCHITECTURES=90 CMAKE_CUDA_ARCHITECTURES_NATIVE=90-real
+-- FlashAttention K-V type combinations: f16-f16;q4_0-q4_0;q8_0-q8_0;bf16-bf16;f8_e4m3-f8_e4m3
+-- Found NCCL: /usr/lib/aarch64-linux-gnu/libnccl.so
+-- CUDA host compiler is GNU 13.3.0
+-- Including CUDA backend
+-- ggml version: 1.2.0
+-- ggml commit:  90a6562-dirty
+-- Could NOT find OpenSSL, try to set the path to OpenSSL root folder in the system variable OPENSSL_ROOT_DIR (missing: OPENSSL_CRYPTO_LIBRARY OPENSSL_INCLUDE_DIR) 
+CMake Warning at vendor/cpp-httplib/CMakeLists.txt:154 (message):
+  OpenSSL not found, HTTPS support disabled
+
+
+-- UI: shallow clone, prebuilt UI version: b13042
+-- Generating embedded license file for target: llama-app
+-- Configuring done (9.0s)
+-- Generating done (0.6s)
+-- Build files have been written to: /workspace/moeoffloadexperimenttest/llamacpp5/llama.cpp/build-gh200
++ cmake --build build-gh200 -j 72 --target llama-cli llama-server llama-perplexity llama-bench test-moe-placement test-llama-archs test-backend-ops
++ grep -E 'error|warning: |FAILED|Linking CXX executable bin/(test-moe|llama-cli)'
++ head -100
+[365/372] Linking CXX executable bin/test-moe-placement
+[372/372] Linking CXX executable bin/llama-cli
+
+real	1m48.030s
+user	58m38.398s
+sys	9m18.556s
++ echo 'build exit: 0'
+build exit: 0
++ build-gh200/bin/test-moe-placement
++ grep -vE '^\s*$'
++ tail -80
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 97280 MiB):
+  Device 0: NVIDIA GH200 480GB, compute capability 9.0, VMM: yes, VRAM: 97280 MiB
+ggml_backend_cuda_dev_placed_buffer_type_new: CUDA0_Placed: device memory on NUMA node 1, host memory on NUMA node 0, page size 64 KiB
+verify: after load: all 366 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 9.06 MiB in device memory (node 1), 13.81 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.27 MiB from the request; 0 misplaced pages
+verify: before unmap: all 366 pages on their node
+~ggml_cuda_placed_mapping: unmapped 22.94 MiB, 0.00 MiB still mapped by placed buffers
+verify: after load: all 366 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 9.06 MiB in device memory (node 1), 13.81 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.27 MiB from the request; 0 misplaced pages
+verify: before unmap: all 366 pages on their node
+~ggml_cuda_placed_mapping: unmapped 22.94 MiB, 0.00 MiB still mapped by placed buffers
+verify: after load: all 366 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 9.06 MiB in device memory (node 1), 13.81 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.27 MiB from the request; 0 misplaced pages
+verify: before unmap: all 366 pages on their node
+~ggml_cuda_placed_mapping: unmapped 22.94 MiB, 0.00 MiB still mapped by placed buffers
+verify: after load: all 52 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 1.50 MiB in device memory (node 1), 1.75 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.26 MiB from the request; 0 misplaced pages
+verify: before unmap: all 52 pages on their node
+~ggml_cuda_placed_mapping: unmapped 3.31 MiB, 0.00 MiB still mapped by placed buffers
+verify: after load: all 52 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 1.50 MiB in device memory (node 1), 1.75 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.26 MiB from the request; 0 misplaced pages
+verify: before unmap: all 52 pages on their node
+~ggml_cuda_placed_mapping: unmapped 3.31 MiB, 0.00 MiB still mapped by placed buffers
+verify: after load: all 52 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 1.50 MiB in device memory (node 1), 1.75 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.26 MiB from the request; 0 misplaced pages
+verify: before unmap: all 52 pages on their node
+~ggml_cuda_placed_mapping: unmapped 3.31 MiB, 0.00 MiB still mapped by placed buffers
+verify: after load: all 98 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 2.62 MiB in device memory (node 1), 3.50 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.29 MiB from the request; 0 misplaced pages
+verify: before unmap: all 98 pages on their node
+~ggml_cuda_placed_mapping: unmapped 6.19 MiB, 0.00 MiB still mapped by placed buffers
+verify: after load: all 98 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 2.62 MiB in device memory (node 1), 3.50 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.29 MiB from the request; 0 misplaced pages
+verify: before unmap: all 98 pages on their node
+~ggml_cuda_placed_mapping: unmapped 6.19 MiB, 0.00 MiB still mapped by placed buffers
+verify: after load: all 98 pages on their node
+ggml_backend_cuda_placed_buffer_verify: CUDA0_Placed buffer: 2.62 MiB in device memory (node 1), 3.50 MiB in host memory (node 0); page 64 KiB, 8 unaligned expert boundaries rounded with the device up, device memory +0.29 MiB from the request; 0 misplaced pages
+verify: before unmap: all 98 pages on their node
+~ggml_cuda_placed_mapping: unmapped 6.19 MiB, 0.00 MiB still mapped by placed buffers
+select_matches_reference
+select_matches_reference (7 assertion(s))                                       [PASS]
+select_devices
+select_devices (5 assertion(s))                                                 [PASS]
+select_errors
+select_errors (7 assertion(s))                                                  [PASS]
+placed_ranges
+placed_ranges (49 assertion(s))                                                 [PASS]
+counts_file
+counts_file (12 assertion(s))                                                   [PASS]
+placed_mul_mat_id
+placed_mul_mat_id (38 assertion(s))                                             [PASS]
+tests      : 6
+assertions : 118
+failures   : 0
+exceptions : 0
+skipped    : 0
++ echo 'test-moe-placement exit: 0'
+test-moe-placement exit: 0
++ command -v compute-sanitizer
++ echo 'compute-sanitizer not found'
+compute-sanitizer not found
++ build-gh200/bin/test-backend-ops -o MUL_MAT_ID -b CUDA0
++ tail -5
+  Backend CUDA0: [1;32mOK[0m
+Backend 2/2: CPU
+  Skipping
+2/2 backends passed
+[1;32mOK[0m
++ build-gh200/bin/test-llama-archs -a '^(qwen3moe|deepseek2|gpt-oss|llama)$'
++ tail -30
+0.00.132.827 I ggml_cuda_init: found 1 CUDA devices (Total VRAM: 97280 MiB):
+0.00.141.273 I   Device 0: NVIDIA GH200 480GB, compute capability 9.0, VMM: yes, VRAM: 97280 MiB
+0.00.143.111 I main: using seed 113030710, stdev 0.100000
+|     Model arch.|                    Device|Config|   NMSE vs. CPU|Roundtrip|    Mixed batch|
+|----------------|--------------------------|------|---------------|---------|---------------|
+|           llama|NVIDIA GH200 480GB (CUDA0)| Dense|  [1;32mOK[0m (2.04e-07)|       [1;32mOK[0m|  [1;32mOK[0m (1.01e-07)|
+|           llama|                       CPU| Dense|  [1;32mOK[0m (0.00e+00)|       [1;32mOK[0m|  [1;32mOK[0m (2.63e-13)|
+|           llama|                      Meta| Dense|  [1;32mOK[0m (2.04e-07)|     [1;33mSKIP[0m|  [1;32mOK[0m (1.01e-07)|
+|           llama|NVIDIA GH200 480GB (CUDA0)|   MoE|  [1;32mOK[0m (2.83e-07)|       [1;32mOK[0m|  [1;32mOK[0m (1.23e-07)|
+|           llama|                       CPU|   MoE|  [1;32mOK[0m (0.00e+00)|       [1;32mOK[0m|  [1;32mOK[0m (3.37e-12)|
+|           llama|                      Meta|   MoE|  [1;32mOK[0m (2.83e-07)|     [1;33mSKIP[0m|  [1;32mOK[0m (1.23e-07)|
+|        qwen3moe|NVIDIA GH200 480GB (CUDA0)|   MoE|  [1;32mOK[0m (2.65e-07)|       [1;32mOK[0m|  [1;32mOK[0m (1.16e-07)|
+|        qwen3moe|                       CPU|   MoE|  [1;32mOK[0m (0.00e+00)|       [1;32mOK[0m|  [1;32mOK[0m (4.89e-14)|
+|        qwen3moe|                      Meta|   MoE|  [1;32mOK[0m (2.65e-07)|     [1;33mSKIP[0m|  [1;32mOK[0m (1.16e-07)|
+|       deepseek2|NVIDIA GH200 480GB (CUDA0)|   MoE|  [1;32mOK[0m (4.20e-07)|       [1;32mOK[0m|  [1;32mOK[0m (0.00e+00)|
+|       deepseek2|                       CPU|   MoE|  [1;32mOK[0m (0.00e+00)|       [1;32mOK[0m|  [1;32mOK[0m (7.18e-13)|
+|       deepseek2|                      Meta|   MoE|[1;33mSKIP[0m           |     [1;33mSKIP[0m|[1;33mSKIP[0m           |
+|       deepseek2|              Host experts|   MoE|  [1;32mOK[0m (4.20e-07)|       [1;32mOK[0m|  [1;32mOK[0m (0.00e+00)|
+|       deepseek2|                 MoE cache|   MoE|  [1;32mOK[0m (3.17e-08)|       [1;32mOK[0m|  [1;32mOK[0m (0.00e+00)|
+|         gpt-oss|NVIDIA GH200 480GB (CUDA0)|   MoE|  [1;32mOK[0m (6.73e-07)|       [1;32mOK[0m|  [1;32mOK[0m (1.43e-07)|
+|         gpt-oss|                       CPU|   MoE|  [1;32mOK[0m (0.00e+00)|       [1;32mOK[0m|  [1;32mOK[0m (4.71e-13)|
+|         gpt-oss|                      Meta|   MoE|  [1;32mOK[0m (6.73e-07)|     [1;33mSKIP[0m|  [1;32mOK[0m (1.43e-07)|
+Summary: all 16 test(s) passed
