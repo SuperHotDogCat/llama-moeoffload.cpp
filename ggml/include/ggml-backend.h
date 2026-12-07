@@ -245,6 +245,18 @@ extern "C" {
     };
     typedef struct ggml_backend_feature * (*ggml_backend_get_features_t)(ggml_backend_reg_t reg);
 
+    // Placed buffer type: splits tensors along ne[2] (e.g. MoE experts) between device memory and host memory that the device reads in place
+    // the placement fills expert_on_device[ne[2]] and returns true to split a tensor, or returns false to keep all of it in device memory
+    typedef bool                         (*ggml_backend_placement_t)(const struct ggml_tensor * tensor, bool * expert_on_device, void * user_data);
+    // returns NULL and logs why if the device cannot read host memory in place; the placement is called when a tensor is allocated
+    typedef ggml_backend_buffer_type_t   (*ggml_backend_dev_placed_buffer_type_new_t)(ggml_backend_dev_t device, ggml_backend_placement_t placement, void * user_data);
+    // free a placed buffer type after all its buffers
+    typedef void                         (*ggml_backend_placed_buffer_type_free_t)(ggml_backend_buffer_type_t buft);
+    // check the memory node of every page of a placed buffer and log the placement, returns the number of misplaced pages
+    typedef size_t                       (*ggml_backend_placed_buffer_verify_t)(ggml_backend_buffer_t buffer);
+    // bytes of the placed buffers of the process that are not released yet
+    typedef size_t                       (*ggml_backend_placed_live_bytes_t)(void);
+
     //
     // Backend registry
     //
