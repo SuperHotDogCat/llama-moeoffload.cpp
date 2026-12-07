@@ -223,6 +223,19 @@ extern "C" {
         LLAMA_LAZY_MODE_ON   = 2, // read the rows of tensors marked by the arch on demand (requires mmap)
     };
 
+    // how the device memory budget for the MoE experts is shared among the layers, see llama_model_params::moe_offload_counts
+    enum llama_moe_offload_policy {
+        LLAMA_MOE_OFFLOAD_POLICY_GLOBAL    = 0, // the most used (layer, expert) pairs of all layers
+        LLAMA_MOE_OFFLOAD_POLICY_PER_LAYER = 1, // the same number of most used experts in each layer
+    };
+
+    // how often a MoE layer routed tokens to an expert
+    struct llama_moe_expert_count {
+        int32_t il;     // absolute layer (block) index, as in the tensor names blk.<il>.*
+        int32_t expert; // expert index in the layer, 0 .. n_expert-1
+        double  count;  // >= 0
+    };
+
     enum llama_context_type {
         LLAMA_CONTEXT_TYPE_DEFAULT = 0,
         LLAMA_CONTEXT_TYPE_MTP     = 1,
@@ -357,6 +370,15 @@ extern "C" {
 
         // override key-value pairs of the model meta data
         const struct llama_model_kv_override * kv_overrides;
+
+        // MoE offload [EXPERIMENTAL]: the expert tensors of the GPU layers are split per expert between device memory and host memory that the GPU reads in place
+        // (needs a GPU that reads host memory over a coherent link, e.g. GH200 with the driver in NUMA mode)
+        // the most used experts, by the counts, stay in device memory up to moe_offload_size bytes, split among the devices like the layers
+        // every MoE layer of the model must have counts; NULL = disabled
+        const struct llama_moe_expert_count * moe_offload_counts;
+        size_t                                n_moe_offload_counts;
+        size_t                                moe_offload_size;
+        enum llama_moe_offload_policy         moe_offload_policy;
 
         // Keep the booleans together to avoid misalignment during copy-by-value.
         bool vocab_only;      // only load the vocabulary, no weights
