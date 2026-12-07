@@ -920,6 +920,13 @@ static bool common_params_parse_ex(int argc, char ** argv, common_params_context
         throw std::invalid_argument("error: --prompt-cache-all not supported in interactive mode yet\n");
     }
 
+    if (!params.moe_offload_counts.empty() && params.moe_cache_size == 0) {
+        throw std::invalid_argument("error: --moe-offload-counts needs --moe-cache-mib, the GPU memory in MiB for the most used experts\n");
+    }
+    if (!params.moe_offload_counts.empty() && params.moe_cache_cpu_share > 0.0f) {
+        LOG_WRN("--moe-cache-cpu-share has no effect with --moe-offload-counts: the GPU reads the experts in CPU memory in place\n");
+    }
+
     if (params.sampling.ignore_eos && !common_grammar_value(params.sampling.grammar).empty()) {
         throw std::invalid_argument("error: --ignore-eos is not supported with --grammar or --json-schema\n");
     }
@@ -2762,7 +2769,8 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
     ).set_env("LLAMA_ARG_N_CPU_MOE"));
     add_opt(common_arg(
         {"--moe-cache-mib"}, "N",
-        "GPU cache size in MiB for the MoE experts kept in the CPU. with multiple GPUs, it is split among them like the layers (--tensor-split) (default: 0, disabled)",
+        "GPU cache size in MiB for the MoE experts kept in the CPU. with multiple GPUs, it is split among them like the layers (--tensor-split) (default: 0, disabled)\n"
+        "with --moe-offload-counts: GPU memory in MiB for the most used experts, the other experts stay in the CPU memory and the GPU reads them in place",
         [](common_params & params, int value) {
             if (value < 0) {
                 throw std::invalid_argument("invalid value");
@@ -2781,6 +2789,27 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
             params.moe_cache_cpu_share = share;
         }
     ).set_env("LLAMA_ARG_MOE_CACHE_CPU_SHARE"));
+    add_opt(common_arg(
+        {"--moe-offload-counts"}, "FNAME",
+        "MoE offload [EXPERIMENTAL]: JSON file with the routing counts of the model, {\"<layer>\": {\"<expert>\": count}}\n"
+        "layers are absolute layer indices as in the tensor names blk.<layer>.*, experts are 0 to n_expert-1, every MoE layer must be listed\n"
+        "the experts of the GPU layers stay in CPU memory that the GPU reads in place, and the most used experts stay in GPU memory up to --moe-cache-mib\n"
+        "needs a GPU that reads CPU memory over a coherent link, e.g. GH200 with the driver in NUMA mode; --cpu-moe, --n-cpu-moe and -ot still apply to their layers",
+        [](common_params & params, const std::string & value) {
+            params.moe_offload_counts = common_moe_offload_counts_load(value);
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_COUNTS"));
+    add_opt(common_arg(
+        {"--moe-offload-policy"}, "{global,per-layer}",
+        "with --moe-offload-counts, how the GPU memory of --moe-cache-mib is shared among the layers (default: global)\n"
+        "- global: the most used (layer, expert) pairs of all layers\n"
+        "- per-layer: the same number of most used experts in each layer",
+        [](common_params & params, const std::string & value) {
+            /**/ if (value == "global")    { params.moe_offload_policy = LLAMA_MOE_OFFLOAD_POLICY_GLOBAL;    }
+            else if (value == "per-layer") { params.moe_offload_policy = LLAMA_MOE_OFFLOAD_POLICY_PER_LAYER; }
+            else { throw std::invalid_argument("invalid value"); }
+        }
+    ).set_env("LLAMA_ARG_MOE_OFFLOAD_POLICY"));
     add_opt(common_arg(
         {"-ncffn", "--n-cpu-ffn"}, "N",
         "keep the dense FFN weights of the first N layers in the CPU\n"

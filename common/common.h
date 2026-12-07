@@ -620,6 +620,10 @@ struct common_params {
     size_t moe_cache_size      = 0;     // GPU cache size in bytes for the MoE experts kept in the CPU, split among the GPUs like the layers
     float  moe_cache_cpu_share = 0.0f;  // share of the MoE cache misses computed on the CPU instead of uploaded
 
+    // MoE offload: routing counts from --moe-offload-counts; when set, moe_cache_size is the GPU memory for the most used experts
+    std::vector<llama_moe_expert_count> moe_offload_counts;
+    enum llama_moe_offload_policy moe_offload_policy = LLAMA_MOE_OFFLOAD_POLICY_GLOBAL;
+
     common_conversation_mode conversation_mode = COMMON_CONVERSATION_MODE_AUTO;
 
     // multimodal models (see tools/mtmd)
@@ -1300,6 +1304,9 @@ const char * const LLM_FFN_DENSE_REGEX = "\\.ffn_(up|down|gate)\\.";
 inline std::string llm_ffn_block_regex(int idx, const char * ffn_regex) {
     return string_format("blk\\.%d%s", idx, ffn_regex);
 }
+
+// reads the routing counts of a MoE model: a JSON object {"<layer>": {"<expert>": count}}, throws std::invalid_argument on errors
+std::vector<llama_moe_expert_count> common_moe_offload_counts_load(const std::string & path);
 
 inline llama_model_tensor_buft_override llm_ffn_exps_cpu_override() {
     return { LLM_FFN_EXPS_REGEX, ggml_backend_cpu_buffer_type() };

@@ -8,6 +8,7 @@
 #include "../src/llama-ext.h"
 
 #include "fit.h"
+#include "json.h"
 #include "log.h"
 #include "llama.h"
 #include "sampling.h"
@@ -1721,6 +1722,11 @@ struct llama_model_params common_model_params_to_llama(common_params & params) {
         mparams.tensor_buft_overrides = params.tensor_buft_overrides.data();
     }
 
+    mparams.moe_offload_counts   = params.moe_offload_counts.empty() ? nullptr : params.moe_offload_counts.data();
+    mparams.n_moe_offload_counts = params.moe_offload_counts.size();
+    mparams.moe_offload_size     = params.moe_cache_size;
+    mparams.moe_offload_policy   = params.moe_offload_policy;
+
     mparams.progress_callback           = params.load_progress_callback;
     mparams.progress_callback_user_data = params.load_progress_callback_user_data;
     mparams.no_alloc                    = params.no_alloc;
@@ -1778,7 +1784,8 @@ struct llama_context_params common_context_params_to_llama(const common_params &
     cparams.type_k = params.cache_type_k;
     cparams.type_v = params.cache_type_v;
 
-    cparams.moe_cache_size      = params.moe_cache_size;
+    // with MoE offload, moe_cache_size is the GPU memory of the placed experts, not of the MoE cache
+    cparams.moe_cache_size      = params.moe_offload_counts.empty() ? params.moe_cache_size : 0;
     cparams.moe_cache_cpu_share = params.moe_cache_cpu_share;
 
     return cparams;
@@ -2526,4 +2533,51 @@ void common_prompt_checkpoint::clear_tgt() {
 void common_prompt_checkpoint::clear_dft() {
     data_dft.clear();
     data_spec.clear();
+}
+
+//
+// MoE offload
+//
+
+std::vector<llama_moe_expert_count> common_moe_offload_counts_load(const std::string & path) {
+    std::ifstream f(path);
+    if (!f) {
+        throw std::invalid_argument(string_format("--moe-offload-counts: cannot open '%s'", path.c_str()));
+    }
+    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+
+    // an index is a non-negative decimal integer without sign, spaces or other characters
+    auto parse_index = [&](const std::string & key, const char * what) -> int32_t {
+        if (key.empty() || key.size() > 9 || !std::all_of(key.begin(), key.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+            throw std::invalid_argument(string_format("--moe-offload-counts: '%s': %s '%s' is not a non-negative integer", path.c_str(), what, key.c_str()));
+        }
+        return (int32_t) std::stol(key);
+    };
+
+    common_json root;
+    try {
+        root = common_json::parse(text);
+    } catch (const std::exception & e) {
+        throw std::invalid_argument(string_format("--moe-offload-counts: '%s' is not valid JSON: %s", path.c_str(), e.what()));
+    }
+    if (!root.is_object() || root.size() == 0) {
+        throw std::invalid_argument(string_format("--moe-offload-counts: '%s' must be a non-empty JSON object {\"<layer>\": {\"<expert>\": count}}", path.c_str()));
+    }
+
+    std::vector<llama_moe_expert_count> counts;
+    for (const auto & [layer_key, experts] : root.items()) {
+        const int32_t il = parse_index(layer_key, "layer");
+        if (!experts.is_object() || experts.size() == 0) {
+            throw std::invalid_argument(string_format("--moe-offload-counts: '%s': layer %d must be a non-empty object {\"<expert>\": count}", path.c_str(), il));
+        }
+        for (const auto & [expert_key, count] : experts.items()) {
+            const int32_t expert = parse_index(expert_key, "expert");
+            const double  c      = count.is_number() ? count.get<double>() : -1.0;
+            if (!count.is_number() || !std::isfinite(c) || c < 0.0) {
+                throw std::invalid_argument(string_format("--moe-offload-counts: '%s': layer %d expert %d: the count must be a number >= 0", path.c_str(), il, expert));
+            }
+            counts.push_back({ il, expert, c });
+        }
+    }
+    return counts;
 }
