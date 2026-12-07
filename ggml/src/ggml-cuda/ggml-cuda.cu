@@ -73,6 +73,7 @@
 #include "ggml-cuda/fill.cuh"
 #include "ggml-cuda/lightning-indexer.cuh"
 #include "ggml-cuda/top-k-mask.cuh"
+#include "ggml-cuda/placed.cuh"
 #include "ggml.h"
 
 #include <algorithm>
@@ -1367,6 +1368,191 @@ ggml_backend_buffer_type_t ggml_backend_cuda_buffer_type(int device) {
 
     return &ggml_backend_cuda_buffer_types[device];
 }
+
+// placed buffer type: tensors split along ne[2] between device memory and host memory read in place, see placed.cuh
+
+static const char * ggml_backend_cuda_placed_buffer_type_get_name(ggml_backend_buffer_type_t buft);
+
+static bool ggml_backend_buft_is_cuda_placed(ggml_backend_buffer_type_t buft) {
+    return buft->iface.get_name == ggml_backend_cuda_placed_buffer_type_get_name;
+}
+
+#ifdef GGML_CUDA_PLACED_SUPPORTED
+struct ggml_backend_cuda_placed_buffer_type_context : ggml_backend_cuda_buffer_type_context {
+    int                      device_node;
+    int                      host_node;
+    ggml_backend_placement_t placement;
+    void *                   user_data;
+};
+
+struct ggml_backend_cuda_placed_buffer_context {
+    std::unique_ptr<ggml_cuda_placed_mapping> mapping;
+    size_t requested_device_bytes = 0; // before rounding the expert boundaries to pages
+    size_t n_unaligned_boundaries = 0;
+};
+
+static void ggml_backend_cuda_placed_buffer_free_buffer(ggml_backend_buffer_t buffer) {
+    delete (ggml_backend_cuda_placed_buffer_context *) buffer->context;
+}
+
+static void * ggml_backend_cuda_placed_buffer_get_base(ggml_backend_buffer_t buffer) {
+    return ((ggml_backend_cuda_placed_buffer_context *) buffer->context)->mapping->base();
+}
+
+static enum ggml_status ggml_backend_cuda_placed_buffer_init_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor) {
+    if (tensor->view_src != NULL) {
+        assert(tensor->view_src->buffer->buft == buffer->buft);
+        return GGML_STATUS_SUCCESS;
+    }
+
+    auto * ctx      = (ggml_backend_cuda_placed_buffer_context *) buffer->context;
+    auto * buft_ctx = (ggml_backend_cuda_placed_buffer_type_context *) buffer->buft->context;
+
+    const size_t  page     = ggml_cuda_placed_page_size();
+    const size_t  offset   = (char *) tensor->data - ctx->mapping->base();
+    const size_t  size     = ggml_backend_buft_get_alloc_size(buffer->buft, tensor);
+    const int64_t n_expert = tensor->ne[2];
+
+    std::vector<ggml_cuda_placed_range> ranges;
+    std::unique_ptr<bool[]> on_device(new bool[n_expert]);
+    if (buft_ctx->placement(tensor, on_device.get(), buft_ctx->user_data)) {
+        if (!ggml_is_contiguous(tensor) || tensor->ne[3] != 1) {
+            GGML_LOG_ERROR("%s: %s: only contiguous 3D tensors can be split along ne[2]\n", __func__, tensor->name);
+            return GGML_STATUS_FAILED;
+        }
+        const size_t slab = tensor->nb[2];
+        for (int64_t e = 0; e < n_expert; ++e) {
+            ctx->requested_device_bytes += on_device[e] ? slab : 0;
+            ctx->n_unaligned_boundaries += e > 0 && on_device[e] != on_device[e - 1] && (e*slab) % page != 0;
+        }
+        ranges = ggml_cuda_placed_ranges(on_device.get(), n_expert, slab, size, page, GGML_CUDA_PLACED_ROUNDING);
+    } else {
+        ctx->requested_device_bytes += ggml_nbytes(tensor);
+        ranges.push_back({ 0, size, true });
+    }
+
+    // the kernel zero-fills new anonymous pages, so the row padding is already 0
+    if (ranges.empty() || !ctx->mapping->bind(offset, ranges, tensor->name)) {
+        GGML_LOG_ERROR("%s: %s: could not place the tensor (offset %zu, size %zu)\n", __func__, tensor->name, offset, size);
+        return GGML_STATUS_FAILED;
+    }
+    return GGML_STATUS_SUCCESS;
+}
+
+// the device memory is a NUMA node in the host address space, so the CPU can access all of the buffer
+static void ggml_backend_cuda_placed_buffer_memset_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor, uint8_t value, size_t offset, size_t size) {
+    memset((char *) tensor->data + offset, value, size);
+    GGML_UNUSED(buffer);
+}
+
+static void ggml_backend_cuda_placed_buffer_set_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor, const void * data, size_t offset, size_t size) {
+    memcpy((char *) tensor->data + offset, data, size);
+    GGML_UNUSED(buffer);
+}
+
+static void ggml_backend_cuda_placed_buffer_get_tensor(ggml_backend_buffer_t buffer, const ggml_tensor * tensor, void * data, size_t offset, size_t size) {
+    memcpy(data, (const char *) tensor->data + offset, size);
+    GGML_UNUSED(buffer);
+}
+
+static bool ggml_backend_cuda_placed_buffer_cpy_tensor(ggml_backend_buffer_t buffer, const ggml_tensor * src, ggml_tensor * dst) {
+    if (ggml_backend_buffer_is_host(src->buffer)) {
+        memcpy(dst->data, src->data, ggml_nbytes(src));
+        return true;
+    }
+    return false;
+    GGML_UNUSED(buffer);
+}
+
+static void ggml_backend_cuda_placed_buffer_clear(ggml_backend_buffer_t buffer, uint8_t value) {
+    memset(ggml_backend_cuda_placed_buffer_get_base(buffer), value, buffer->size);
+}
+
+static const ggml_backend_buffer_i ggml_backend_cuda_placed_buffer_interface = {
+    /* .free_buffer     = */ ggml_backend_cuda_placed_buffer_free_buffer,
+    /* .get_base        = */ ggml_backend_cuda_placed_buffer_get_base,
+    /* .init_tensor     = */ ggml_backend_cuda_placed_buffer_init_tensor,
+    /* .memset_tensor   = */ ggml_backend_cuda_placed_buffer_memset_tensor,
+    /* .set_tensor      = */ ggml_backend_cuda_placed_buffer_set_tensor,
+    /* .get_tensor      = */ ggml_backend_cuda_placed_buffer_get_tensor,
+    /* .set_tensor_2d   = */ NULL,
+    /* .get_tensor_2d   = */ NULL,
+    /* .cpy_tensor      = */ ggml_backend_cuda_placed_buffer_cpy_tensor,
+    /* .clear           = */ ggml_backend_cuda_placed_buffer_clear,
+    /* .reset           = */ NULL,
+    /* .set_tensor_n    = */ NULL,
+    /* .get_tensor_n    = */ NULL,
+    /* .cpy_tensor_n    = */ NULL,
+};
+
+static const char * ggml_backend_cuda_placed_buffer_type_get_name(ggml_backend_buffer_type_t buft) {
+    return ((ggml_backend_cuda_placed_buffer_type_context *) buft->context)->name.c_str();
+}
+
+static ggml_backend_buffer_t ggml_backend_cuda_placed_buffer_type_alloc_buffer(ggml_backend_buffer_type_t buft, size_t size) {
+    auto * buft_ctx = (ggml_backend_cuda_placed_buffer_type_context *) buft->context;
+
+    const size_t page = ggml_cuda_placed_page_size();
+    size = GGML_PAD(size, page);
+
+    // one more page that is never bound or written: a kernel that reads past the end of the last tensor reads zeros instead of faulting
+    std::unique_ptr<ggml_cuda_placed_mapping> mapping = ggml_cuda_placed_mapping::create(size + page, buft_ctx->device_node, buft_ctx->host_node);
+    if (!mapping) {
+        return nullptr;
+    }
+    auto * ctx = new ggml_backend_cuda_placed_buffer_context;
+    ctx->mapping = std::move(mapping);
+    return ggml_backend_buffer_init(buft, ggml_backend_cuda_placed_buffer_interface, ctx, size);
+}
+
+static size_t ggml_backend_cuda_placed_buffer_type_get_alignment(ggml_backend_buffer_type_t buft) {
+    // each tensor starts on its own page, so tensors never share a page and can be placed one at a time
+    return ggml_cuda_placed_page_size();
+    GGML_UNUSED(buft);
+}
+
+static size_t ggml_backend_cuda_placed_buffer_type_get_alloc_size(ggml_backend_buffer_type_t buft, const ggml_tensor * tensor) {
+    return GGML_PAD(ggml_backend_cuda_buffer_type_get_alloc_size(buft, tensor), ggml_cuda_placed_page_size());
+}
+
+static const ggml_backend_buffer_type_i ggml_backend_cuda_placed_buffer_type_interface = {
+    /* .get_name            = */ ggml_backend_cuda_placed_buffer_type_get_name,
+    /* .alloc_buffer        = */ ggml_backend_cuda_placed_buffer_type_alloc_buffer,
+    /* .alloc_buffer_n      = */ NULL,
+    /* .get_alignment       = */ ggml_backend_cuda_placed_buffer_type_get_alignment,
+    /* .get_max_size        = */ NULL, // defaults to SIZE_MAX
+    /* .get_alloc_size      = */ ggml_backend_cuda_placed_buffer_type_get_alloc_size,
+    /* .get_alloc_size_n    = */ NULL,
+    /* .is_host             = */ NULL,
+};
+
+static void ggml_backend_cuda_placed_buffer_type_free(ggml_backend_buffer_type_t buft) {
+    GGML_ASSERT(ggml_backend_buft_is_cuda_placed(buft));
+    delete (ggml_backend_cuda_placed_buffer_type_context *) buft->context;
+    delete buft;
+}
+
+static size_t ggml_backend_cuda_placed_buffer_verify(ggml_backend_buffer_t buffer) {
+    GGML_ASSERT(buffer->iface.free_buffer == ggml_backend_cuda_placed_buffer_free_buffer);
+    auto * ctx      = (ggml_backend_cuda_placed_buffer_context *) buffer->context;
+    auto * buft_ctx = (ggml_backend_cuda_placed_buffer_type_context *) buffer->buft->context;
+
+    const size_t n_misplaced  = ctx->mapping->verify("after load");
+    const size_t device_bytes = ctx->mapping->bound_bytes(true);
+    const size_t host_bytes   = ctx->mapping->bound_bytes(false);
+    GGML_LOG_INFO("%s: %s buffer: %.2f MiB in device memory (node %d), %.2f MiB in host memory (node %d); "
+        "page %zu KiB, %zu unaligned expert boundaries rounded with the device %s, device memory %+.2f MiB from the request; %zu misplaced pages\n",
+        __func__, buft_ctx->name.c_str(), device_bytes/1024.0/1024.0, buft_ctx->device_node, host_bytes/1024.0/1024.0, buft_ctx->host_node,
+        ggml_cuda_placed_page_size()/1024, ctx->n_unaligned_boundaries, GGML_CUDA_PLACED_ROUNDING == GGML_CUDA_PLACED_ROUNDING_DEVICE_UP ? "up" : "down",
+        ((double) device_bytes - (double) ctx->requested_device_bytes)/1024.0/1024.0, n_misplaced);
+    return n_misplaced;
+}
+#else
+static const char * ggml_backend_cuda_placed_buffer_type_get_name(ggml_backend_buffer_type_t buft) {
+    GGML_UNUSED(buft);
+    return "CUDA_Placed";
+}
+#endif // GGML_CUDA_PLACED_SUPPORTED
 
 // Communication context for multi-GPU AllReduce during tensor parallelism.
 //
@@ -3480,6 +3666,7 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
                     if (node->src[j] != nullptr) {
                         assert(node->src[j]->buffer);
                         assert(node->src[j]->buffer->buft == ggml_backend_cuda_buffer_type(cuda_ctx->device) ||
+                               (ggml_backend_buft_is_cuda_placed(node->src[j]->buffer->buft) && node->src[j]->buffer->buft->device == ggml_backend_reg_dev_get(ggml_backend_cuda_reg(), cuda_ctx->device)) ||
                                (integrated && ggml_backend_buft_is_cuda_host(node->src[j]->buffer->buft)));
                     }
                 }
@@ -4182,7 +4369,7 @@ static bool ggml_backend_cuda_device_supports_op(ggml_backend_dev_t dev, const g
 
     // check if all the sources are allocated on this device
     for (int i = 0; i < GGML_MAX_SRC; i++) {
-        if (op->src[i] && op->src[i]->buffer && ggml_backend_buft_is_cuda(op->src[i]->buffer->buft)) {
+        if (op->src[i] && op->src[i]->buffer && (ggml_backend_buft_is_cuda(op->src[i]->buffer->buft) || ggml_backend_buft_is_cuda_placed(op->src[i]->buffer->buft))) {
             ggml_backend_cuda_buffer_type_context * buft_ctx = (ggml_backend_cuda_buffer_type_context *)op->src[i]->buffer->buft->context;
             if (buft_ctx->device != dev_ctx->device) {
                 return false;
@@ -4715,7 +4902,7 @@ static bool ggml_backend_cuda_device_supports_op(ggml_backend_dev_t dev, const g
 static bool ggml_backend_cuda_device_supports_buft(ggml_backend_dev_t dev, ggml_backend_buffer_type_t buft) {
     ggml_backend_cuda_device_context * dev_ctx = (ggml_backend_cuda_device_context *) dev->context;
     const bool integrated = ggml_cuda_info().devices[dev_ctx->device].integrated;
-    return (ggml_backend_buft_is_cuda(buft) && buft->device == dev) || (integrated && ggml_backend_buft_is_cuda_host(buft));
+    return ((ggml_backend_buft_is_cuda(buft) || ggml_backend_buft_is_cuda_placed(buft)) && buft->device == dev) || (integrated && ggml_backend_buft_is_cuda_host(buft));
 }
 
 static int64_t get_op_batch_size(const ggml_tensor * op) {
@@ -4876,6 +5063,35 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t 
     GGML_UNUSED(reg);
 }
 
+#ifdef GGML_CUDA_PLACED_SUPPORTED
+static ggml_backend_buffer_type_t ggml_backend_cuda_dev_placed_buffer_type_new(ggml_backend_dev_t dev, ggml_backend_placement_t placement, void * user_data) {
+    GGML_ASSERT(placement != nullptr);
+    const int device = ((ggml_backend_cuda_device_context *) dev->context)->device;
+
+    int device_node = -1;
+    int host_node   = -1;
+    if (!ggml_cuda_placed_get_nodes(device, device_node, host_node)) {
+        return nullptr;
+    }
+
+    auto * ctx = new ggml_backend_cuda_placed_buffer_type_context;
+    ctx->device      = device;
+    ctx->name        = GGML_CUDA_NAME + std::to_string(device) + "_Placed";
+    ctx->device_node = device_node;
+    ctx->host_node   = host_node;
+    ctx->placement   = placement;
+    ctx->user_data   = user_data;
+    GGML_LOG_INFO("%s: %s: device memory on NUMA node %d, host memory on NUMA node %d, page size %zu KiB\n",
+        __func__, ctx->name.c_str(), device_node, host_node, ggml_cuda_placed_page_size()/1024);
+
+    return new ggml_backend_buffer_type {
+        /* .iface    = */ ggml_backend_cuda_placed_buffer_type_interface,
+        /* .device   = */ dev,
+        /* .context  = */ ctx,
+    };
+}
+#endif // GGML_CUDA_PLACED_SUPPORTED
+
 static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {
     GGML_UNUSED(reg);
     if (strcmp(name, "ggml_backend_comm_init") == 0) {
@@ -4901,6 +5117,20 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
     if (strcmp(name, "ggml_backend_get_features") == 0) {
         return (void *)ggml_backend_cuda_get_features;
     }
+#ifdef GGML_CUDA_PLACED_SUPPORTED
+    if (strcmp(name, "ggml_backend_dev_placed_buffer_type_new") == 0) {
+        return (void *)ggml_backend_cuda_dev_placed_buffer_type_new;
+    }
+    if (strcmp(name, "ggml_backend_placed_buffer_type_free") == 0) {
+        return (void *)ggml_backend_cuda_placed_buffer_type_free;
+    }
+    if (strcmp(name, "ggml_backend_placed_buffer_verify") == 0) {
+        return (void *)ggml_backend_cuda_placed_buffer_verify;
+    }
+    if (strcmp(name, "ggml_backend_placed_live_bytes") == 0) {
+        return (void *)ggml_cuda_placed_live_bytes;
+    }
+#endif // GGML_CUDA_PLACED_SUPPORTED
     return nullptr;
 }
 
