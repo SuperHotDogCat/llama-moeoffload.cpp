@@ -1033,14 +1033,21 @@ struct ggml_backend_cuda_buffer_context {
     int device;
     void * dev_ptr = nullptr;
     std::string name;
+    bool owned; // false: host memory from buffer_from_host_ptr, the caller frees it
 
-    ggml_backend_cuda_buffer_context(int device, void * dev_ptr) :
+    ggml_backend_cuda_buffer_context(int device, void * dev_ptr, bool owned = true) :
         device(device), dev_ptr(dev_ptr),
-        name(GGML_CUDA_NAME + std::to_string(device)) {
+        name(GGML_CUDA_NAME + std::to_string(device)), owned(owned) {
     }
 
     ~ggml_backend_cuda_buffer_context() {
-        CUDA_CHECK(cudaFree(dev_ptr));
+        if (owned) {
+            CUDA_CHECK(cudaFree(dev_ptr));
+        } else {
+            // the caller may free the memory after this, so wait for the kernels that read it
+            ggml_cuda_set_device(device);
+            CUDA_CHECK(cudaDeviceSynchronize());
+        }
     }
 };
 
@@ -4783,6 +4790,62 @@ static void ggml_backend_cuda_device_event_synchronize(ggml_backend_dev_t dev, g
     CUDA_CHECK(cudaEventSynchronize((cudaEvent_t)event->context));
 }
 
+// whether the device reads pageable host memory in place through the host page tables (ATS, e.g. GH200)
+static bool ggml_cuda_reads_host_memory_in_place(int device) {
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    int pageable = 0;
+    int ats      = 0;
+    CUDA_CHECK(cudaDeviceGetAttribute(&pageable, cudaDevAttrPageableMemoryAccess,                   device));
+    CUDA_CHECK(cudaDeviceGetAttribute(&ats,      cudaDevAttrPageableMemoryAccessUsesHostPageTables, device));
+    if (pageable && ats) {
+        return true;
+    }
+    GGML_LOG_ERROR("%s: device %d cannot read pageable host memory in place (pageableMemoryAccess=%d, usesHostPageTables=%d): needs ATS, e.g. GH200\n",
+        __func__, device, pageable, ats);
+#else
+    GGML_LOG_ERROR("%s: device %d: not supported by this backend\n", __func__, device);
+#endif
+    return false;
+}
+
+// the device reads the host memory in place, the pointer is not copied or registered
+// caps.buffer_from_host_ptr stays false: host memory is slower than device memory, so it is only used on request
+static ggml_backend_buffer_t ggml_backend_cuda_device_buffer_from_host_ptr(ggml_backend_dev_t dev, void * ptr, size_t size, size_t max_tensor_size) {
+    ggml_backend_cuda_device_context * ctx = (ggml_backend_cuda_device_context *) dev->context;
+    GGML_UNUSED(max_tensor_size);
+
+    if (!ggml_cuda_reads_host_memory_in_place(ctx->device)) {
+        return nullptr;
+    }
+    return ggml_backend_buffer_init(ggml_backend_cuda_buffer_type(ctx->device), ggml_backend_cuda_buffer_interface,
+        new ggml_backend_cuda_buffer_context(ctx->device, ptr, /*owned =*/ false), size);
+}
+
+static bool ggml_backend_cuda_dev_get_numa_nodes(ggml_backend_dev_t dev, int * device_node, int * host_node) {
+    ggml_backend_cuda_device_context * ctx = (ggml_backend_cuda_device_context *) dev->context;
+    if (!ggml_cuda_reads_host_memory_in_place(ctx->device)) {
+        return false;
+    }
+#if CUDART_VERSION >= 12020 && !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    int numa_config = 0;
+    CUDA_CHECK(cudaDeviceGetAttribute(&numa_config, cudaDevAttrNumaConfig, ctx->device));
+    CUDA_CHECK(cudaDeviceGetAttribute(device_node,  cudaDevAttrNumaId,     ctx->device));
+    CUDA_CHECK(cudaDeviceGetAttribute(host_node,    cudaDevAttrHostNumaId, ctx->device));
+    if (numa_config != cudaDeviceNumaConfigNumaNode || *device_node < 0 || *host_node < 0) {
+        GGML_LOG_ERROR("%s: the memory of device %d is not a NUMA node (numaConfig=%d, numaId=%d, hostNumaId=%d): "
+            "the driver must be in NUMA mode (options nvidia NVreg_CoherentGPUMemoryMode=numa), not CDMM\n",
+            __func__, ctx->device, numa_config, *device_node, *host_node);
+        return false;
+    }
+    return true;
+#else
+    GGML_UNUSED(device_node);
+    GGML_UNUSED(host_node);
+    GGML_LOG_ERROR("%s: device %d: NUMA nodes need CUDA 12.2 or newer\n", __func__, ctx->device);
+    return false;
+#endif
+}
+
 static const ggml_backend_device_i ggml_backend_cuda_device_interface = {
     /* .get_name                = */ ggml_backend_cuda_device_get_name,
     /* .get_description         = */ ggml_backend_cuda_device_get_description,
@@ -4792,7 +4855,7 @@ static const ggml_backend_device_i ggml_backend_cuda_device_interface = {
     /* .init_backend            = */ ggml_backend_cuda_device_init_backend,
     /* .get_buffer_type         = */ ggml_backend_cuda_device_get_buffer_type,
     /* .get_host_buffer_type    = */ ggml_backend_cuda_device_get_host_buffer_type,
-    /* .buffer_from_host_ptr    = */ NULL,
+    /* .buffer_from_host_ptr    = */ ggml_backend_cuda_device_buffer_from_host_ptr,
     /* .supports_op             = */ ggml_backend_cuda_device_supports_op,
     /* .supports_buft           = */ ggml_backend_cuda_device_supports_buft,
     /* .offload_op              = */ ggml_backend_cuda_device_offload_op,
@@ -4913,6 +4976,9 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
     }
     if (strcmp(name, "ggml_backend_get_features") == 0) {
         return (void *)ggml_backend_cuda_get_features;
+    }
+    if (strcmp(name, "ggml_backend_dev_get_numa_nodes") == 0) {
+        return (void *)ggml_backend_cuda_dev_get_numa_nodes;
     }
     return nullptr;
 }

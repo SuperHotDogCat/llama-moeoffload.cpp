@@ -238,6 +238,9 @@ extern "C" {
     typedef void                         (*ggml_backend_dev_graph_preprocess_t)(ggml_backend_dev_t device, const struct ggml_cgraph * graph);
     // Set the abort callback for the backend
     typedef void                         (*ggml_backend_set_abort_callback_t)(ggml_backend_t backend, ggml_abort_callback abort_callback, void * abort_callback_data);
+    // Get the NUMA node of the device memory and the closest host NUMA node, if the device reads pageable host memory in place
+    // Returns false and logs the missing requirement otherwise
+    typedef bool                         (*ggml_backend_dev_get_numa_nodes_t)(ggml_backend_dev_t device, int * device_node, int * host_node);
     // Get a list of feature flags supported by the backend (returns a NULL-terminated array)
     struct ggml_backend_feature {
         const char * name;
