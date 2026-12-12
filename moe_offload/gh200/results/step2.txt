@@ -1,0 +1,97 @@
+2026-12-12T21:10:50+09:00
+gh1
+bbad387cf9a58ed19722e3a14ea7bdf35331f067
+
+######## MXFP4: ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf
+-rw-r--r-- 1 root root 63387346208 Dec  4 18:02 ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf
+wrote SYNTHETIC counts for 36 MoE layers x 128 experts to moe_offload/gh200/results/step2-logs/MXFP4.SYNTHETIC_counts.json
+MXFP4: experts 58092 MiB; budgets 14523 and 34855 MiB
+0.09.043.985 I llama_moe_offload_alloc: CUDA0: 108 expert tensors, 0.00 MiB in device memory (node 1), 58092.25 MiB in host memory (node 0), page 64 KiB, 0 boundaries rounded to the device: +0.00 MiB device memory
+0.13.606.073 I verify: after load: all 929476 pages on their node
+0.13.762.416 I verify: before unmap: all 929476 pages on their node
+0.00.201.372 I llama_model_loader: - type  f32:  433 tensors
+0.00.201.373 I llama_model_loader: - type q8_0:  146 tensors
+0.00.201.373 I llama_model_loader: - type mxfp4:  108 tensors
+0.00.201.376 I print_info: file type   = MXFP4 MoE
+0.00.547.115 I llama_model_loader: - type  f32:  433 tensors
+0.00.547.115 I llama_model_loader: - type q8_0:  146 tensors
+0.00.547.116 I llama_model_loader: - type mxfp4:  108 tensors
+0.00.547.118 I print_info: file type   = MXFP4 MoE
+MXFP4.ppl_base: exit 0, peak nvidia-smi memory.used 61029 MiB, peak process pages per NUMA node: node0=41439MiB node1=0MiB node2=0MiB node3=0MiB node4=0MiB node5=0MiB node6=0MiB node7=0MiB node8=0MiB
+MXFP4.ppl_off1: exit 0, peak nvidia-smi memory.used 17599 MiB, peak process pages per NUMA node: node0=104332MiB node1=14671.4MiB node2=0MiB node3=0MiB node4=0MiB node5=0MiB node6=0MiB node7=0MiB node8=0MiB
+MXFP4.ppl_off2: exit 0, peak nvidia-smi memory.used 37985 MiB, peak process pages per NUMA node: node0=83952.1MiB node1=35051.1MiB node2=0MiB node3=0MiB node4=0MiB node5=0MiB node6=0MiB node7=0MiB node8=0MiB
+== MXFP4.ppl_base
+0.00.144.464 I cmn  common_fit_a: fitting params to device memory ...
+0.00.144.467 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.197.441 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.495.059 I common_fit_params: successfully fit params to free device memory
+0.00.495.062 I common_fit_params: fitting params to free memory took 0.35 seconds
+0.00.546.924 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.437.170 I load_tensors:        CUDA0 model buffer size =     0.00 MiB
+0.00.437.170 I load_tensors:    CUDA_Host model buffer size =     0.00 MiB
+0.01.307.048 I load_tensors:   CPU_Mapped model buffer size =   586.82 MiB
+0.01.307.049 I load_tensors:        CUDA0 model buffer size = 59851.68 MiB
+0.03.995.498 I Final estimate: PPL = 6.5236 +/- 0.26931
+== MXFP4.ppl_off1
+0.00.146.851 I cmn  common_fit_a: fitting params to device memory ...
+0.00.146.853 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.199.124 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.486.473 I common_fit_params: successfully fit params to free device memory
+0.00.486.478 I common_fit_params: fitting params to free memory took 0.34 seconds
+0.00.538.678 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.04.057.423 I llama_moe_offload_alloc: CUDA0: 108 expert tensors, 14671.44 MiB in device memory (node 1), 43420.81 MiB in host memory (node 0), page 64 KiB, 5178 boundaries rounded to the device: +161.00 MiB device memory
+0.09.328.402 I verify: after load: all 929476 pages on their node
+0.14.115.637 I verify: before unmap: all 929476 pages on their node
+0.00.428.731 I llama_moe_placement_print: device 0: budget 14523.00 MiB
+0.00.428.733 I llama_moe_placement_print: policy global: 1151 experts in device memory (14510.44 MiB), 3457 in host memory (43581.75 MiB), weighted device hit rate 0.7952
+0.00.690.284 I llama_moe_placement_print: device 0: budget 14523.00 MiB
+0.00.690.286 I llama_moe_placement_print: policy global: 1151 experts in device memory (14510.44 MiB), 3457 in host memory (43581.75 MiB), weighted device hit rate 0.7952
+0.00.428.871 I load_tensors:        CUDA0 model buffer size =     0.00 MiB
+0.00.428.872 I load_tensors:    CUDA_Host model buffer size =     0.00 MiB
+0.04.061.323 I load_tensors:   CPU_Mapped model buffer size =   586.82 MiB
+0.04.061.324 I load_tensors:        CUDA0 model buffer size = 58092.25 MiB
+0.04.061.324 I load_tensors:        CUDA0 model buffer size =  1759.48 MiB
+0.14.004.135 I Final estimate: PPL = 6.5236 +/- 0.26931
+== MXFP4.ppl_off2
+0.00.146.994 I cmn  common_fit_a: fitting params to device memory ...
+0.00.146.997 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.199.156 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.497.420 I common_fit_params: successfully fit params to free device memory
+0.00.497.423 I common_fit_params: fitting params to free memory took 0.35 seconds
+0.00.549.675 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.05.330.703 I llama_moe_offload_alloc: CUDA0: 108 expert tensors, 35051.12 MiB in device memory (node 1), 23041.12 MiB in host memory (node 0), page 64 KiB, 6586 boundaries rounded to the device: +205.89 MiB device memory
+0.11.578.007 I verify: after load: all 929476 pages on their node
+0.14.711.724 I verify: before unmap: all 929476 pages on their node
+0.00.437.593 I llama_moe_placement_print: device 0: budget 34855.00 MiB
+0.00.437.594 I llama_moe_placement_print: policy global: 2764 experts in device memory (34845.23 MiB), 1844 in host memory (23246.96 MiB), weighted device hit rate 0.9276
+0.00.700.826 I llama_moe_placement_print: device 0: budget 34855.00 MiB
+0.00.700.828 I llama_moe_placement_print: policy global: 2764 experts in device memory (34845.23 MiB), 1844 in host memory (23246.96 MiB), weighted device hit rate 0.9276
+0.00.437.726 I load_tensors:        CUDA0 model buffer size =     0.00 MiB
+0.00.437.727 I load_tensors:    CUDA_Host model buffer size =     0.00 MiB
+0.05.334.600 I load_tensors:   CPU_Mapped model buffer size =   586.82 MiB
+0.05.334.601 I load_tensors:        CUDA0 model buffer size = 58092.25 MiB
+0.05.334.602 I load_tensors:        CUDA0 model buffer size =  1759.48 MiB
+0.14.599.135 I Final estimate: PPL = 6.5236 +/- 0.26931
+plan_placement.py: same result as the port for 36 layers
+36 placed layers, 1151 experts in device memory, 0 mismatches
+plan_placement.py: same result as the port for 36 layers
+36 placed layers, 2764 experts in device memory, 0 mismatches
+The history of the GH200 superchip begins with the development of the first generation of GPUs, which were primarily used for graphics rendering. Over time, GPUs evolved to become more powerful and versatile, and they began to be used for a wide range of applications, including scientific computing, machine learning, and artificial intelligence.
+
+The GH200 superchip is a product of this
+
+
+MXFP4 greedy: off1 == baseline
+MXFP4 greedy: off2 == baseline
+moe_offload/gh200/results/step2-logs/MXFP4.gen_base.log:0.01.962.280 I common_perf_print: prompt eval time =      38.32 ms /     9 tokens (    4.26 ms per token,   234.86 tokens per second)
+moe_offload/gh200/results/step2-logs/MXFP4.gen_base.log:0.01.962.281 I common_perf_print:        eval time =     252.42 ms /    63 runs   (    4.01 ms per token,   249.58 tokens per second)
+moe_offload/gh200/results/step2-logs/MXFP4.gen_off1.log:0.09.877.291 I common_perf_print: prompt eval time =      53.80 ms /     9 tokens (    5.98 ms per token,   167.29 tokens per second)
+moe_offload/gh200/results/step2-logs/MXFP4.gen_off1.log:0.09.877.292 I common_perf_print:        eval time =     432.86 ms /    63 runs   (    6.87 ms per token,   145.54 tokens per second)
+moe_offload/gh200/results/step2-logs/MXFP4.gen_off2.log:0.12.096.285 I common_perf_print: prompt eval time =      44.84 ms /     9 tokens (    4.98 ms per token,   200.70 tokens per second)
+moe_offload/gh200/results/step2-logs/MXFP4.gen_off2.log:0.12.096.286 I common_perf_print:        eval time =     360.53 ms /    63 runs   (    5.72 ms per token,   174.74 tokens per second)
+
+######## BF16: <not given>
+BF16: MISSING model, format not tested
+
+######## FP8: <not given>
+FP8: MISSING model, format not tested

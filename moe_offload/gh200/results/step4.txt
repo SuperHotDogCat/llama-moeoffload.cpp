@@ -1,0 +1,56 @@
+2026-12-12T21:20:21+09:00
+gh1
+bbad387cf9a58ed19722e3a14ea7bdf35331f067
+-rwxr-xr-x 1 root root 70304 Dec  7 12:52 ../../llamacpp5/llama.cpp/build-gh200/bin/llama-batched-bench
+-rwxr-xr-x 1 root root 70304 Dec 12 21:10 build-gh200/bin/llama-batched-bench
+-rw-r--r-- 1 root root 50094 Dec 12 21:14 moe_offload/gh200/results/step3-logs/calib.counts.json
+clocks.current.sm [MHz], clocks.current.memory [MHz], power.draw [W], temperature.gpu
+345 MHz, 2619 MHz, 90.01 W, 32.78
+== L5_offload25_1: exit 0
+  B=1   PP   2325.36  t/s  TG    160.61  t/s
+  B=8   PP   2863.40  t/s  TG    365.31  t/s
+  B=32  PP   2879.71  t/s  TG    754.22  t/s
+== L5_cache25_1: exit 0
+  B=1   PP   1885.07  t/s  TG     77.98  t/s
+  B=8   PP   2304.45  t/s  TG    407.37  t/s
+  B=32  PP   2258.36  t/s  TG    465.26  t/s
+== L5_baseline_1: exit 0
+  B=1   PP   3348.35  t/s  TG    229.43  t/s
+  B=8   PP   4384.94  t/s  TG    624.88  t/s
+  B=32  PP   4423.79  t/s  TG   1163.16  t/s
+== L6_offload25_1: exit 0
+  B=1   PP   2319.91  t/s  TG    170.62  t/s
+  B=8   PP   2874.69  t/s  TG    379.41  t/s
+  B=32  PP   2881.63  t/s  TG    760.83  t/s
+== L6_cache25_1: exit 0
+  B=1   PP   1892.32  t/s  TG     73.85  t/s
+  B=8   PP   2260.34  t/s  TG    419.04  t/s
+  B=32  PP   2269.86  t/s  TG    468.21  t/s
+== L6_baseline_1: exit 0
+  B=1   PP   3223.19  t/s  TG    248.48  t/s
+  B=8   PP   4424.92  t/s  TG    665.60  t/s
+  B=32  PP   4447.07  t/s  TG   1177.97  t/s
+== L5_offload25_2: exit 0
+  B=1   PP   2364.78  t/s  TG    161.14  t/s
+  B=8   PP   2848.00  t/s  TG    366.49  t/s
+  B=32  PP   2866.27  t/s  TG    750.59  t/s
+== L5_cache25_2: exit 0
+  B=1   PP   1879.80  t/s  TG     76.69  t/s
+  B=8   PP   2290.97  t/s  TG    405.11  t/s
+  B=32  PP   2239.28  t/s  TG    465.72  t/s
+== L5_baseline_2: exit 0
+  B=1   PP   3335.92  t/s  TG    229.62  t/s
+  B=8   PP   4388.66  t/s  TG    624.52  t/s
+  B=32  PP   4423.13  t/s  TG   1162.43  t/s
+== L6_offload25_2: exit 0
+  B=1   PP   2310.08  t/s  TG    170.76  t/s
+  B=8   PP   2871.88  t/s  TG    380.41  t/s
+  B=32  PP   2879.29  t/s  TG    758.82  t/s
+== L6_cache25_2: exit 0
+  B=1   PP   1885.60  t/s  TG     75.22  t/s
+  B=8   PP   2302.92  t/s  TG    420.52  t/s
+  B=32  PP   2259.75  t/s  TG    467.38  t/s
+== L6_baseline_2: exit 0
+  B=1   PP   3223.78  t/s  TG    247.98  t/s
+  B=8   PP   4425.93  t/s  TG    666.05  t/s
+  B=32  PP   4480.75  t/s  TG   1179.80  t/s

@@ -1,0 +1,112 @@
++ date -Is
+2026-12-12T21:12:58+09:00
++ hostname
+gh1
++ git rev-parse HEAD
+bbad387cf9a58ed19722e3a14ea7bdf35331f067
++ grep -E 'error|FAILED'
+++ nproc
++ head
++ cmake --build build-gh200 -j 72 --target llama-perplexity llama-batched-bench
++ trace_counts calib moe_offload/gh200/results/step3-logs/calib.txt
++ LLAMA_MOE_CACHE_TRACE=moe_offload/gh200/results/step3-logs/calib.trace
++ build-gh200/bin/llama-perplexity -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -f moe_offload/gh200/results/step3-logs/calib.txt -c 512 --chunks 32 -b 512 -ub 32 --cpu-moe --moe-cache-mib 4096
++ echo 'trace calib: exit 0'
+trace calib: exit 0
++ python3 -I moe_offload/moe_offload_tool.py trace2counts moe_offload/gh200/results/step3-logs/calib.trace -o moe_offload/gh200/results/step3-logs/calib.counts.json
+18212 lookups, 2326812 expert selections over 36 layers x 128 experts -> moe_offload/gh200/results/step3-logs/calib.counts.json
++ rm -f moe_offload/gh200/results/step3-logs/calib.trace
++ trace_counts eval moe_offload/gh200/results/step3-logs/eval.txt
++ LLAMA_MOE_CACHE_TRACE=moe_offload/gh200/results/step3-logs/eval.trace
++ build-gh200/bin/llama-perplexity -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -f moe_offload/gh200/results/step3-logs/eval.txt -c 512 --chunks 32 -b 512 -ub 32 --cpu-moe --moe-cache-mib 4096
++ echo 'trace eval: exit 0'
+trace eval: exit 0
++ python3 -I moe_offload/moe_offload_tool.py trace2counts moe_offload/gh200/results/step3-logs/eval.trace -o moe_offload/gh200/results/step3-logs/eval.counts.json
+18212 lookups, 2326812 expert selections over 36 layers x 128 experts -> moe_offload/gh200/results/step3-logs/eval.counts.json
++ rm -f moe_offload/gh200/results/step3-logs/eval.trace
++ REAL=moe_offload/gh200/results/step3-logs/calib.counts.json
++ SYN=moe_offload/gh200/results/step2-logs/MXFP4.SYNTHETIC_counts.json
++ for b in $BUDGET_MIB $BUDGET2_MIB
++ build-gh200/bin/llama-perplexity -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -f moe_offload/gh200/results/step3-logs/eval.txt -c 512 --chunks 16 -b 512 -v --moe-offload-counts moe_offload/gh200/results/step3-logs/calib.counts.json --moe-cache-mib 14523
++ grep -E 'Final estimate|llama_moe_offload_alloc|verify:|policy global' moe_offload/gh200/results/step3-logs/ppl_real_14523.log
++ cut -c1-260
+0.00.458.614 I llama_moe_placement_print: policy global: 1151 experts in device memory (14510.44 MiB), 3457 in host memory (43581.75 MiB), weighted device hit rate 0.7771
+0.00.732.343 I llama_moe_placement_print: policy global: 1151 experts in device memory (14510.44 MiB), 3457 in host memory (43581.75 MiB), weighted device hit rate 0.7771
+0.04.114.817 I llama_moe_offload_alloc: CUDA0: 108 expert tensors, 14675.31 MiB in device memory (node 1), 43416.94 MiB in host memory (node 0), page 64 KiB, 5262 boundaries rounded to the device: +164.87 MiB device memory
+0.09.401.309 I verify: after load: all 929476 pages on their node
+0.12.886.616 I Final estimate: PPL = 6.5236 +/- 0.26931
+0.12.974.027 I verify: before unmap: all 929476 pages on their node
++ python3 -I moe_offload/moe_offload_tool.py check moe_offload/gh200/results/step3-logs/calib.counts.json moe_offload/gh200/results/step3-logs/ppl_real_14523.log --budget-mib 14523 --oracle ../.claude/skills/implement-moe-offload/scripts/plan_placement.py
+plan_placement.py: same result as the port for 36 layers
+36 placed layers, 1151 experts in device memory, 0 mismatches
++ python3 -I moe_offload/moe_offload_tool.py hitrate moe_offload/gh200/results/step3-logs/eval.counts.json moe_offload/gh200/results/step3-logs/ppl_real_14523.log
+device hit rate of moe_offload/gh200/results/step3-logs/ppl_real_14523.log on moe_offload/gh200/results/step3-logs/eval.counts.json: 0.6746
++ for b in $BUDGET_MIB $BUDGET2_MIB
++ build-gh200/bin/llama-perplexity -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -f moe_offload/gh200/results/step3-logs/eval.txt -c 512 --chunks 16 -b 512 -v --moe-offload-counts moe_offload/gh200/results/step3-logs/calib.counts.json --moe-cache-mib 34855
++ grep -E 'Final estimate|llama_moe_offload_alloc|verify:|policy global' moe_offload/gh200/results/step3-logs/ppl_real_34855.log
++ cut -c1-260
+0.00.439.338 I llama_moe_placement_print: policy global: 2764 experts in device memory (34845.23 MiB), 1844 in host memory (23246.96 MiB), weighted device hit rate 0.9683
+0.00.698.995 I llama_moe_placement_print: policy global: 2764 experts in device memory (34845.23 MiB), 1844 in host memory (23246.96 MiB), weighted device hit rate 0.9683
+0.05.422.877 I llama_moe_offload_alloc: CUDA0: 108 expert tensors, 35040.50 MiB in device memory (node 1), 23051.75 MiB in host memory (node 0), page 64 KiB, 6249 boundaries rounded to the device: +195.27 MiB device memory
+0.11.721.264 I verify: after load: all 929476 pages on their node
+0.14.236.456 I Final estimate: PPL = 6.5236 +/- 0.26931
+0.14.322.382 I verify: before unmap: all 929476 pages on their node
++ python3 -I moe_offload/moe_offload_tool.py check moe_offload/gh200/results/step3-logs/calib.counts.json moe_offload/gh200/results/step3-logs/ppl_real_34855.log --budget-mib 34855 --oracle ../.claude/skills/implement-moe-offload/scripts/plan_placement.py
+plan_placement.py: same result as the port for 36 layers
+36 placed layers, 2764 experts in device memory, 0 mismatches
++ python3 -I moe_offload/moe_offload_tool.py hitrate moe_offload/gh200/results/step3-logs/eval.counts.json moe_offload/gh200/results/step3-logs/ppl_real_34855.log
+device hit rate of moe_offload/gh200/results/step3-logs/ppl_real_34855.log on moe_offload/gh200/results/step3-logs/eval.counts.json: 0.9218
++ build-gh200/bin/llama-perplexity -m ../../llamacpp/gptoss-120b/gpt-oss-120b-MXFP4.gguf -f moe_offload/gh200/results/step3-logs/eval.txt -c 512 --chunks 16 -b 512 -v --moe-offload-counts moe_offload/gh200/results/step2-logs/MXFP4.SYNTHETIC_counts.json --moe-cache-mib 14523
++ python3 -I moe_offload/moe_offload_tool.py hitrate moe_offload/gh200/results/step3-logs/eval.counts.json moe_offload/gh200/results/step3-logs/ppl_syn_14523.log
+device hit rate of moe_offload/gh200/results/step3-logs/ppl_syn_14523.log on moe_offload/gh200/results/step3-logs/eval.counts.json: 0.2472
++ BB='-npp 512 -ntg 128 -npl 1,8,32 -c 20480'
++ set +x
+== a_baseline_all_gpu: 
+exit 0, peak nvidia-smi memory.used 62748 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.158 |  3242.35 |    0.515 |   248.55 |    0.673 |   951.10 |
+|   512 |    128 |    8 |   5120 |    0.924 |  4431.16 |    1.539 |   665.55 |    2.463 |  2078.81 |
+|   512 |    128 |   32 |  20480 |    3.684 |  4447.78 |    3.489 |  1174.05 |    7.172 |  2855.38 |
+== b_offload_25_real: --moe-offload-counts moe_offload/gh200/results/step3-logs/calib.counts.json --moe-cache-mib 14523
+exit 0, peak nvidia-smi memory.used 19325 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.221 |  2318.74 |    0.749 |   170.82 |    0.970 |   659.71 |
+|   512 |    128 |    8 |   5120 |    1.416 |  2892.19 |    2.679 |   382.20 |    4.095 |  1250.17 |
+|   512 |    128 |   32 |  20480 |    5.647 |  2901.21 |    5.369 |   762.93 |   11.016 |  1859.10 |
+== c_offload_60_real: --moe-offload-counts moe_offload/gh200/results/step3-logs/calib.counts.json --moe-cache-mib 34855
+exit 0, peak nvidia-smi memory.used 39683 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.169 |  3021.63 |    0.620 |   206.29 |    0.790 |   810.21 |
+|   512 |    128 |    8 |   5120 |    1.024 |  3999.18 |    1.980 |   517.14 |    3.004 |  1704.20 |
+|   512 |    128 |   32 |  20480 |    4.075 |  4020.33 |    3.961 |  1033.98 |    8.037 |  2548.32 |
+== d_offload_25_synthetic: --moe-offload-counts moe_offload/gh200/results/step2-logs/MXFP4.SYNTHETIC_counts.json --moe-cache-mib 14523
+exit 0, peak nvidia-smi memory.used 19316 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.263 |  1944.65 |    0.896 |   142.92 |    1.159 |   552.25 |
+|   512 |    128 |    8 |   5120 |    1.763 |  2323.32 |    3.403 |   300.87 |    5.166 |   991.01 |
+|   512 |    128 |   32 |  20480 |    7.016 |  2335.28 |    6.342 |   645.84 |   13.358 |  1533.16 |
+== e_existing_cpu_moe: --cpu-moe
+exit 0, peak nvidia-smi memory.used 4733 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.279 |  1836.96 |    1.748 |    73.23 |    2.027 |   315.78 |
+|   512 |    128 |    8 |   5120 |    1.870 |  2190.82 |    5.777 |   177.25 |    7.647 |   669.56 |
+|   512 |    128 |   32 |  20480 |    7.494 |  2186.15 |   10.647 |   384.71 |   18.141 |  1128.91 |
+== f_existing_n_cpu_moe_27: --n-cpu-moe 27
+exit 0, peak nvidia-smi memory.used 19275 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.248 |  2068.37 |    1.413 |    90.59 |    1.661 |   385.42 |
+|   512 |    128 |    8 |   5120 |    1.660 |  2467.37 |    4.893 |   209.28 |    6.553 |   781.33 |
+|   512 |    128 |   32 |  20480 |    6.639 |  2467.66 |    9.050 |   452.59 |   15.690 |  1305.31 |
+== g_existing_cpu_moe_cache_25: --cpu-moe --moe-cache-mib 14523
+exit 0, peak nvidia-smi memory.used 19249 MiB
+|    PP |     TG |    B |   N_KV |   T_PP s | S_PP t/s |   T_TG s | S_TG t/s |      T s |    S t/s |
+|-------|--------|------|--------|----------|----------|----------|----------|----------|----------|
+|   512 |    128 |    1 |    640 |    0.271 |  1888.23 |    1.671 |    76.61 |    1.942 |   329.57 |
+|   512 |    128 |    8 |   5120 |    1.770 |  2314.72 |    2.399 |   426.77 |    4.169 |  1228.13 |
+|   512 |    128 |   32 |  20480 |    7.231 |  2265.70 |    8.749 |   468.18 |   15.980 |  1281.60 |
